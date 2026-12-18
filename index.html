@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>朱梓昕 Zixin Zhu · 哈尔滨工业大学 · 机器人与具身智能</title>
+<meta name="description" content="朱梓昕，哈尔滨工业大学机器人工程本科生。研究多视角潜在动作学习、具身智能和软体机器人。浏览 CARVE、研究成果和个人简历。">
+<meta property="og:title" content="朱梓昕 Zixin Zhu · Robotics">
+<meta property="og:description" content="哈尔滨工业大学 · 机器人学习与软体机器人 · CARVE, ICLR 2027">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="main.js"></script>
+<link rel="canonical" href="https://yuuka-zixin.github.io/">
+<meta property="og:url" content="https://yuuka-zixin.github.io/">
+<meta property="og:image" content="https://yuuka-zixin.github.io/day.webp">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="sprite">
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 2.5H6A1.5 1.5 0 0 0 4.5 4v16A1.5 1.5 0 0 0 6 21.5h12a1.5 1.5 0 0 0 1.5-1.5V8zM14 2.5V8h5.5M8.5 12H15m-6.5 4H15"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="school" viewBox="0 0 24 24"><path d="M2 8 12 3l10 5-10 5L2 8Zm4 2v6c3 3 9 3 12 0v-6m4-2v7"/></symbol>
+<symbol id="locale" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></symbol>
+<symbol id="news" viewBox="0 0 24 24"><path d="M3 10v4q0 2 2 2h4l10 4V4L9 8H5q-2 0-2 2Zm6-2v8m-4 0 1.5 5H10l-1.5-5M21 10q2 2 0 4"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-2-3 2-2a4.3 4.3 0 0 1 6 6l-4 4a4.3 4.3 0 0 1-6 0m0 4-2 2a4.3 4.3 0 0 1-6-6l4-4a4.3 4.3 0 0 1 6 0"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+</svg>
+<div class="wall" aria-hidden="true"></div>
+<header>
+<button class="brand" data-open="about"><svg class="pix"><use href="icons.svg#system"/></svg>Zixin OS</button>
+<span class="partition"></span>
+<button id="desktop" data-en="Desktop">显示桌面</button>
+<div class="spacer"></div>
+<button id="theme" aria-label="切换夜景" data-label="Night mode" title="切换夜景"><svg viewBox="0 0 24 24"><path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+<button id="lang"><svg><use href="#locale"/></svg><span>EN</span></button>
+<span class="partition"></span>
+<button id="clock" aria-expanded="false" aria-controls="calendar"></button>
+</header>
+<aside id="calendar" hidden>
+<div class="calHead"><span></span><button data-step="-1" aria-label="上月">−</button><button data-step="0" data-en="Today">今天</button><button data-step="1" aria-label="下月">+</button></div>
+<div class="calDays"></div><div class="calGrid"></div>
+</aside>
+<main>
+<button class="note" data-open="research" aria-label="CARVE 已被 ICLR 2027 录用，查看论文" data-label="CARVE accepted at ICLR 2027. Read about the paper">
+<span class="tape"></span>
+<span class="note-top"><svg><use href="#news"/></svg><span data-en="News">最新动态</span><time>2026.12</time></span>
+<span class="news-copy"><span data-en="My first-author paper ">我的一作论文 </span><b>CARVE</b><br><span data-en="accepted at ">被 </span><b>ICLR 2027</b><span data-en="!"> 录用啦！</span></span>
+<span class="mini-news"><b>CARVE</b><br><span data-en="Accepted · ICLR 2027">ICLR 2027 已录用</span></span>
+<svg class="party" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#9c4f22" d="M2 22v-4h1v-3h1v-3h1V9h1V6h3v2h2v2h2v2h2v2h2v3h-3v1h-3v1H8v1H5v1z"/><path fill="#ffb622" d="M3 20v-3h1v-3h1v-3h1V8h2v2h2v2h2v2h2v2h-3v1H8v1H5v2z"/><path fill="#fb6354" d="M4 14h2v2h2v2H6v-2H4zm2-5h1v2h2v2h2v2h2v1h-3v-2H8v-2H6zM13 1h2v4h-2zm6 7h2v2h-2z"/><path fill="#2679c4" d="M16 9h-2V7h2V5h2V3h3v2h-2v2h-3zm4 4h3v2h-3zM7 2h2v2H7z"/></svg>
+</button>
+<button class="friend" aria-label="和桌面机器人打招呼" data-label="Say hello to the robot"><span role="status" hidden></span></button>
+<section class="win" id="about" data-cn="关于我" data-en-title="About me">
+<div class="body profile">
+<div class="identity">
+<button class="avatar" aria-label="和机器人打招呼" data-label="Say hello"><svg class="pix"><use href="icons.svg#about"/></svg></button>
+<div><h1><span data-en="Zixin Zhu">朱梓昕</span> <small data-en="朱梓昕">Zixin Zhu</small></h1>
+<div class="school"><svg><use href="#school"/></svg><span data-en="Robotics · Harbin Institute of Technology">哈尔滨工业大学 · 机器人工程本科生</span></div></div>
+</div>
+<div class="intro">
+<p><span data-en="Hi, I’m Zixin! I study ">你好！我研究</span><b data-en="robot learning">机器人学习</b><span data-en=" and ">与</span><b data-en="embodied AI">具身智能</b><span data-en=".">。</span></p>
+<p data-en="How can a robot learn from several cameras when each sees only part of an action? That question led me to develop CARVE, my first-author paper accepted at ICLR 2027.">不同相机只拍到同一动作的一部分，机器人如何拼起这些线索？我在一作论文 CARVE（ICLR 2027）中研究了这个问题。</p>
+<p data-en="I also build and simulate soft robot arms, exploring how they can bend freely and still carry a load.">我也做软体机械臂的仿真与控制，探索怎样让它既能灵活弯曲，又能稳稳托住重物。</p>
+</div>
+<div class="actions"><button class="solid" data-open="cv"><svg><use href="#doc"/></svg><span data-en="View CV">查看简历</span></button>
+<button data-open="research"><svg class="pix"><use href="icons.svg#research"/></svg><span data-en="Research">研究成果</span></button></div>
+</div>
+</section>
+<section class="win" id="research" data-cn="研究成果" data-en-title="Research" hidden>
+<div class="body papers">
+<article id="carve">
+<div class="art"><img src="carve.svg" width="320" height="194" alt=""></div>
+<div class="work">
+<div class="meta"><b>ICLR 2027</b><span data-en="Accepted · First author">已录用 · 第一作者</span></div>
+<h3 lang="en">CARVE: Learning Latent Actions under Cross-View Visual Heterogeneity</h3>
+<p data-en="A wrist camera may capture the instant a gripper touches an object, while a front camera sees where the arm moves. CARVE learns which motion cues to share and which to keep specific to each view.">腕部相机能看清夹爪接触物体的瞬间，正面相机更容易捕捉机械臂的整体移动。CARVE 从同步视频中学习哪些动作信息可以共享，哪些需要留在各自的视角里。</p>
+<div class="links"><a href="https://openreview.net/forum?id=1bjuVsKVni" target="_blank" rel="noopener"><svg><use href="#link"/></svg>OpenReview</a><button class="expand" aria-expanded="false" aria-controls="carve-more" data-en="My contribution">我的工作</button></div>
+<p id="carve-more" class="more" hidden data-en="I developed the method, implemented the model and training pipeline, and ran comparisons and ablations on video prediction, action representation, behavior cloning and visual planning.">我提出了全局与视角私有动作分解方法，完成模型和训练代码，并在视频预测、动作表征、行为克隆与视觉规划四类任务上开展对比和消融实验。</p>
+</div></article>
+<article>
+<div class="art"><img src="soft.svg" width="320" height="194" alt=""></div>
+<div class="work">
+<div class="meta"><b>Engineered Science</b><span data-en="2026 · Review">2026 · 综述</span></div>
+<h3 lang="en">Embodied Intelligence Technology for Next-Generation Soft Robots: A Survey</h3>
+<div class="authors">Jingyu Zhang, Chenyang Shen, <b>Zixin Zhu</b>, Haochuan Tong, Qin Fang</div>
+<p data-en="How does a robot sense and respond through its own deformation? We review how modeling, simulation, perception and control work together in soft robots.">软体机器人如何借助身体的形变感知环境、调节动作？我们从建模、仿真、感知与控制四个方面梳理了相关研究。</p>
+<div class="links"><a href="https://www.espublisher.com/journals/articledetails/2073" target="_blank" rel="noopener"><svg><use href="#link"/></svg><span data-en="Journal article">期刊原文</span></a><button class="expand" aria-expanded="false" aria-controls="review-more" data-en="My contribution">我的工作</button></div>
+<p id="review-more" class="more" hidden data-en="I surveyed the literature, organized the approaches across the four research areas and contributed to the figures.">我参与文献调研，梳理四类技术路线，并参与设计和绘制综述图示。</p>
+</div></article>
+</div></section>
+<section class="win" id="cv" data-cn="个人简历" data-en-title="CV" hidden>
+<div class="body cvBody">
+<div class="toolbar"><span data-en="Zixin Zhu · CV (Chinese)">朱梓昕 · 简历</span><button id="zoom">放大</button><a href="Zixin-Zhu-CV.pdf" download><svg><use href="#download"/></svg><span data-en="Download PDF">下载 PDF</span></a></div>
+<div class="preview" tabindex="0"><img loading="lazy" src="cv-preview.png" width="1449" height="2048" alt="朱梓昕的中文简历"></div>
+</div></section>
+<section class="win" id="honors" data-cn="荣誉奖项" data-en-title="Honors" hidden>
+<div class="body awards">
+<ul>
+<li><time>2025–2026</time><strong data-en="National Encouragement Scholarship">国家励志奖学金</strong><span data-en="National scholarship">国家级</span></li>
+<li><time>2025.12</time><strong data-en="Challenge Cup · National College Student Extracurricular Academic Science and Technology Competition">“挑战杯”全国大学生课外学术科技作品竞赛</strong><span data-en="National second prize">国家级二等奖</span></li>
+<li><time>2025.08</time><strong data-en="National University Students Intelligent Car Race">全国大学生智能汽车竞赛</strong><span data-en="Provincial second prize">省部级二等奖</span></li>
+<li><time>2024–2025</time><strong data-en="People’s Scholarship · Harbin Institute of Technology">哈尔滨工业大学人民奖学金</strong><span data-en="First class in fall · Second class in spring">秋季一等 · 春季二等</span></li>
+</ul></div></section>
+<section class="win" id="lab" data-cn="抓方块" data-en-title="Robo Claw" hidden>
+<div class="body arcade">
+<div class="score"><b>ROBO CLAW</b><span>SCORE <output id="points">00</output></span></div>
+<svg id="play" viewBox="0 0 420 225" role="img" aria-label="机械爪抓取方块" shape-rendering="crispEdges">
+<defs>
+<pattern id="squares" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#d8f2fc"/><path d="M0 20V0H20" stroke="#b1d6ed" fill="none"/></pattern>
+<pattern id="stripe" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h10L0 10zm10 20H0L20 0v10Z" fill="#243655"/></pattern>
+</defs>
+<rect width="420" height="225" fill="url(#squares)"/>
+<path d="M0 13h420M0 190h420" stroke="#233854" stroke-width="5"/>
+<rect y="193" width="420" height="40" fill="#7ba4cc"/>
+<rect y="196" width="420" height="9" fill="#ffcc4a"/><rect y="196" width="420" height="9" fill="url(#stripe)"/>
+<g id="block" transform="translate(290 169)" stroke="#59324a" stroke-width="3">
+<rect x="-17" y="-17" width="34" height="34" fill="#ff843e"/><path d="M-13 12v-25h25" stroke="#ffd090" stroke-width="4" fill="none"/><path d="M-7-3v6M7-3v6"/></g>
+<g id="rail" transform="translate(82 0)" stroke="#233854" stroke-width="3">
+<rect x="-24" y="4" width="48" height="18" fill="#538ccf"/>
+<path id="cord" d="M0 20V47" stroke-width="6"/>
+<g id="claw" transform="translate(0 47)">
+<path id="fingers" d="M-10 5h-10l-10 14v18h8M10 5h10l10 14v18h-8" fill="none" stroke-width="6"/>
+<rect x="-17" y="-8" width="34" height="20" fill="#fff"/><rect x="-10" y="-3" width="20" height="9" fill="#253d66"/>
+<path d="M-5-1v5M5-1v5" stroke="#5ef6ff"/></g></g>
+</svg>
+<p id="hint" role="status"></p>
+<div class="controls"><button data-move="-1" data-en="Left">左移</button><button class="solid" id="grab" data-en="Grab">抓取</button><button data-move="1" data-en="Right">右移</button><button id="restart" data-en="Reset">重置</button></div>
+</div></section>
+</main>
+<nav id="dock" aria-label="应用栏"></nav>
+</body></html>

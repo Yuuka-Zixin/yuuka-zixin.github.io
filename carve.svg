@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 194" stroke="#224bd1" stroke-width="1.4" stroke-linejoin="round" fill="none">
+<defs>
+<pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".65" fill="#afc4ff" stroke="none"/></pattern>
+<g id="camera">
+<path d="M-23-17-1-24 19-13v24L-4 19-23 8Z" fill="#fff"/>
+<path d="M-23-17-4-6v25L-23 8Z" fill="#acbfff"/><path d="M-4-6 19-13M-17-8l7 4m-7 0 7 4"/>
+<path d="M1 2Q5-9 13-6L26 1 18 18 5 11Q0 9 1 2Z" fill="#4c72ee"/>
+<ellipse cx="22" cy="9.5" rx="7" ry="10" fill="white" transform="rotate(24 22 9.5)"/>
+<ellipse cx="22" cy="9.5" rx="4" ry="6.5" fill="#234bd6" transform="rotate(24 22 9.5)"/>
+</g>
+</defs>
+<rect width="320" height="194" fill="url(#grid)" stroke="none"/>
+<g stroke-width="1" stroke="#8ba5f6"><path d="m49 127 110-50 112 50-112 51Z" fill="#eef3ff"/>
+<path d="m76 114 111 51m-83-63 111 51M132 90l110 50M76 140l111-50m-83 63 111-51m-84 63 111-51"/>
+</g>
+<g fill="#dce7ff" fill-opacity=".38" stroke-dasharray="4 4" stroke="#4168df" stroke-width="1.15"><path d="m72 55 100 20-26 65Z"/><path d="M248 55 148 75l26 65Z"/></g>
+<use href="#camera" x="51" y="45"/><use href="#camera" transform="translate(269 45)scale(-1 1)"/>
+<path d="M160 17v39m-20-17h40" stroke="#7f9df6" stroke-width="1"/><circle cx="160" cy="39" r="8" stroke="#7f9df6" stroke-width="1"/>
+<ellipse cx="160" cy="130" rx="52" ry="22" stroke-dasharray="4 4"/>
+<path d="m127 91 33-15 33 15v38l-33 16-33-16Z" fill="#ff9846" stroke="#d85d0e"/>
+<path d="m127 91 33 16 33-16-33-15Z" fill="#ffcc87" stroke="#d85d0e"/>
+<path d="M160 107v38l33-16V91Z" fill="#fa701c" stroke="#d85d0e"/>
+</svg>

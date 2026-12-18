@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 194" fill="none" stroke="#224bd1" stroke-width="1.3">
+<defs>
+<pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".65" fill="#afc4ff" stroke="none"/></pattern>
+<g id="clip">
+<path d="M-16 0v10c0 8 32 8 32 0V0Z" fill="#bacbff"/>
+<ellipse rx="16" ry="5.5" fill="#f8faff"/>
+<ellipse rx="10" ry="3.1" fill="#dce5ff"/>
+</g>
+<g id="finger">
+<path d="M-25 49Q-89 95-25 145Q-69 96-7 61Z" fill="#dae4ff"/>
+<use xlink:href="#clip" transform="translate(-24 55)rotate(45)"/>
+<use xlink:href="#clip" transform="translate(-34 65)rotate(39)scale(.96)"/>
+<use xlink:href="#clip" transform="translate(-42 75)rotate(27)scale(.92)"/>
+<use xlink:href="#clip" transform="translate(-47 86)rotate(12)scale(.88)"/>
+<use xlink:href="#clip" transform="translate(-48 97)rotate(-5)scale(.85)"/>
+<use xlink:href="#clip" transform="translate(-46 108)rotate(-22)scale(.8)"/>
+<use xlink:href="#clip" transform="translate(-41 118)rotate(-34)scale(.74)"/>
+<use xlink:href="#clip" transform="translate(-34 126)rotate(-43)scale(.67)"/>
+<use xlink:href="#clip" transform="translate(-26 133)rotate(-53)scale(.6)"/>
+</g>
+</defs>
+<rect width="320" height="194" fill="url(#grid)" stroke="none"/>
+<g transform="translate(160)">
+<g stroke-width="1" stroke="#7998ed" stroke-dasharray="4 4"><ellipse cy="104" rx="99" ry="62"/><path d="M-131 104H131M0 10v171M-95 43v119M95 43v119"/></g>
+<ellipse cy="167" rx="57" ry="8" fill="#e4ecff" stroke="none"/>
+<circle cy="115" r="31" stroke="#ec691d" fill="#ff8b36"/>
+<path d="M-22 111a23 23 0 0 1 20-18" stroke="#ffcf92" stroke-width="4" stroke-linecap="round"/>
+<use xlink:href="#finger"/><use xlink:href="#finger" transform="scale(-1 1)"/>
+<use xlink:href="#clip" transform="translate(0 39)scale(2 .95)"/><use xlink:href="#clip" transform="translate(0 32)scale(2 .95)"/><use xlink:href="#clip" transform="translate(0 20)scale(1.12 1.3)"/>
+</g></svg>
