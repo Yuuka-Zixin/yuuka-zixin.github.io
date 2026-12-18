@@ -1,4 +1,4 @@
-@font-face{font-family:Pixel;src:url(ui.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Pixel;src:url(ui.woff2?v=hearth2) format("woff2");font-display:swap}
 @font-face{font-family:Title;src:url(pixel.ttf) format("truetype");font-display:swap}
 *{box-sizing:border-box}
 :root{--ink:#1c2025;--txt:2px 2px 0 #283751;--ui:Pixel,monospace;--edge:clamp(18px,2.5vw,48px)}
@@ -14,7 +14,7 @@ svg:not(.pix,.head,.player svg,.meters svg,.achievement svg,#dock svg,#play,.ins
 .sun{position:absolute;left:57%;top:12.5%;width:clamp(44px,5vw,95px);aspect-ratio:1;background:#fffedc;box-shadow:0 0 0 11px #fffcd338,0 0 0 24px #fffcd31e,0 0 80px 33px #ffffcf73}
 .night .sky{background:linear-gradient(#0e1338,#233970 43%,#706aa0 76%,#f7baa4)}
 .night .sun{background:#eefaff;box-shadow:0 0 0 9px #b7cbf32c,0 0 70px 12px #accaff80}
-.night #island{filter:brightness(.84) saturate(.88) hue-rotate(8deg)}
+.night #island{filter:brightness(.86) saturate(.94)}
 header,footer{position:fixed;z-index:2;left:var(--edge);right:var(--edge);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header{top:clamp(15px,3.3vh,38px);align-items:flex-start}
 header>*,footer>*{pointer-events:auto}
@@ -301,3 +301,9 @@ article+article{border-top:2px dashed #cacac1;padding-top:22px;margin-top:22px}
  :lang(zh-CN) .instructions :is(.touch,.mouse):after{content:"旋转 · 缩放";font-size:14px}
  :lang(en) .instructions :is(.touch,.mouse):after{font-size:14px}
 }
+#room,#room span+span,.inside #room span:first-child{display:none}
+.scenic #room{display:flex;position:fixed;right:14px;top:14px;height:46px}
+.inside #room span+span{display:inline}
+.inside .sky:after{content:"";position:absolute;inset:0;z-index:2;background:#0c1120a6;backdrop-filter:blur(5px)}
+.inside #island{animation:none;filter:drop-shadow(0 13px 18px #11152566)}
+@media(max-width:450px){.scenic :is(#leave,#room){font-size:16px;height:42px}}

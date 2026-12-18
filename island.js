@@ -4,7 +4,7 @@
 const canvas=document.querySelector('#island'), ctx=canvas.getContext('2d')
 // Decode the prelit texels once. Each face uses a zero-copy view of the atlas.
 const image=new Image()
-image.src="island-surface.png?v=stream2"
+image.src="island-surface.png?v=hearth2"
 await image.decode()
 const atlas=document.createElement('canvas')
 atlas.width=image.width;atlas.height=image.height
@@ -23,7 +23,8 @@ const faces=buildIsland((mat,w,h)=>{
  return {W,H,pixels}
 })
 if(faces.length!==(texels[0]&0xffffff))throw Error('Island model and texture versions differ')
-const initial=[.53,.40,1]
+const initial=[.53,.40,1],roomInitial=[.53,.49,1]
+let inside=false,hit
 let [yaw,pitch,zoom]=initial
 let W,H,frame,depth,scheduled=false
 const moving=matchMedia('(prefers-reduced-motion: no-preference)')
@@ -98,6 +99,95 @@ function waterFrame(){
  const {left,right,top,bottom}=bounds
  ctx.putImageData(frame,0,0,left,top,right-left+1,bottom-top+1)
 }
+// The glass stays clear. Only pixels seen through a real opening receive
+// the additional warm light from the room, including the oak door cutouts.
+let glows=[]
+function lightInterior(project,scale,center){
+ const night=document.body.classList.contains('night')
+ glows=[]
+ const screen=point=>{
+  const [x,y,z]=project(point)
+  return [x+W/2-center[0],y+H/2-center[1],z]
+ }
+ if(inside){
+  for(const p of faces.lights.torchTips){
+   const [x,y]=screen(p)
+   glows.push({x,y,r:.63*scale,flame:true})
+  }
+  const [x,y,z]=screen(faces.lights.hearth)
+  if(x>=0&&x<W&&y>=0&&y<H&&depth[Math.floor(y)*W+Math.floor(x)]<=z+.04)glows.push({x,y,r:.58*scale})
+  return
+ }
+ const pixels=new Uint32Array(frame.data.buffer)
+ for(const [point,normal] of [
+  [[2.8,1.30,.075],[0,0,1]],[[3.975,1.30,-1.7],[1,0,0]],
+  [[2.1,3.23,.035],[0,0,1]],[[1.25,1.58,.17],[0,0,1]]
+ ]){
+  const dot=project(normal)[2]
+  if(dot<=0)continue
+  const [x,y]=screen(point),r=scale*.84
+  let lit=0
+  for(let j=Math.max(0,Math.floor(y-r));j<Math.min(H,y+r);j++){
+   for(let i=Math.max(0,Math.floor(x-r));i<Math.min(W,x+r);i++){
+    const k=j*W+i
+    if(hit[k]!==2)continue
+    const d=Math.max(0,1-((i-x)**2+(j-y)**2)/(r*r))
+    if(d===0)continue
+    const c=pixels[k],energy=(night ? .82 : .48)*(.45+.55*d)*(1-.55*((c&255)/255))
+    const red=Math.min(255,(c&255)+118*energy)
+    const green=Math.min(255,((c>>8)&255)+66*energy)
+    const blue=Math.min(255,((c>>16)&255)+10*energy)
+    pixels[k]=0xff000000|(blue<<16)|(green<<8)|red
+    lit++
+   }
+  }
+  if(lit>scale*scale*.02)glows.push({x,y,r:scale*.95,window:true})
+ }
+}
+function firelight(time){
+ if(!glows.length)return
+ const night=document.body.classList.contains('night')
+ ctx.save()
+ ctx.globalCompositeOperation='lighter'
+ for(const [j,{x,y,r,window,flame}] of glows.entries()){
+  const t=time*.007+j*2.34
+  const strength=.92+.06*Math.sin(t)+.04*Math.sin(t*2.8)
+  const size=r*strength
+  const halo=ctx.createRadialGradient(x,y,0,x,y,size)
+  const a=(window?(night ? .43 : .135):flame ? .66 : .43)*strength
+  halo.addColorStop(0,'rgba(255,160,42,'+a+')')
+  halo.addColorStop(.45,'rgba(255,101,12,'+a*.32+')')
+  halo.addColorStop(1,'rgba(255,93,0,0)')
+  ctx.fillStyle=halo
+  ctx.fillRect(x-size,y-size,2*size,2*size)
+  if(flame){
+   const unit=Math.max(1,Math.round(r/13)),f=Math.floor(time/120+j*11)
+   const px=Math.round(x-unit/2),py=Math.round(y)
+   ctx.fillStyle='#ff931e'
+   ctx.fillRect(px-unit,py-unit*2,unit*3,unit*2)
+   ctx.fillRect(px,py-unit*3,unit,unit)
+   ctx.fillStyle='#fff9a2'
+   ctx.fillRect(px,py-unit*2,unit,unit*2)
+   if(f%7<4){
+    ctx.fillStyle='#ffb829'
+    ctx.fillRect(px+Math.round(Math.sin(f*.75))*unit,py-(4+f%7)*unit,unit,unit)
+   }
+  }
+ }
+ ctx.restore()
+}
+// Restore the opaque pass below each glow before compositing the next frame.
+function animate(){
+ if(!moving.matches||document.hidden||document.querySelector('#panel[open]'))return
+ waterFrame()
+ if(!glows.length)return
+ for(const {x,y,r} of glows){
+  const d=Math.ceil(1.1*r)+2
+  ctx.putImageData(frame,0,0,Math.floor(x)-d,Math.floor(y)-d,2*d+2,2*d+2)
+ }
+ firelight(performance.now())
+}
+
 function render(){
  scheduled=false
  const ratio=Math.min(2,devicePixelRatio,1280/Math.max(canvas.clientWidth,canvas.clientHeight))
@@ -108,17 +198,21 @@ function render(){
   frame=ctx.createImageData(W,H)
   depth=new Float32Array(W*H)
   waterMap=new Uint16Array(W*H)
+  hit=new Uint8Array(W*H)
  }
+ hit.fill(0)
  depth.fill(-Infinity)
  const color=new Uint32Array(frame.data.buffer)
  color.fill(0)
  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch)
- const scale=Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6)*zoom
+ const scale=(inside?Math.min(W/6.65,H/6.25):Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6))*zoom
  const project=([x,y,z])=>[(c*x-s*z)*scale,((s*x+c*z)*b-y*a)*scale,(s*x+c*z)*a+y*b]
+ const center=inside?project([2.1,1.08,-1.6]):[0,-.65*scale]
  for(const f of faces){
+  if(inside ? !f.room : f.cutawayOnly)continue
   if(!f.twoSided&&project(f.normal)[2]<.001)continue
   let [x0,y0,z0]=project(f.base)
-  x0+=W/2;y0+=H/2+.65*scale
+  x0+=W/2-center[0];y0+=H/2-center[1]
   const [ux,uy,uz]=project(f.a),[vx,vy,vz]=project(f.b)
   const det=ux*vy-vx*uy
   if(Math.abs(det)<.0001)continue
@@ -137,30 +231,77 @@ function render(){
     if(z>depth[i]){
      const pixel=f.pixels[(v*f.H|0)*f.W+(u*f.W|0)]
      if(!pixel)continue
-     depth[i]=z;color[i]=pixel
+     depth[i]=z;color[i]=pixel;hit[i]=f.indoor?2:f.cabin?1:0
     }
    }
   }
  }
- drawWater(project,scale)
+ if(!inside)drawWater(project,scale)
+ else waterPixels.length=0
+ lightInterior(project,scale,center)
  ctx.putImageData(frame,0,0)
+ firelight(moving.matches?performance.now():0)
 }
 function update(){
  zoom=Math.min(2.1,Math.max(.52,zoom))
  pitch=Math.min(1.23,Math.max(.06,pitch))
+ if(inside)yaw=Math.min(1.52,Math.max(.05,yaw))
  if(!scheduled){scheduled=true;requestAnimationFrame(render)}
 }
-function reset(){[yaw,pitch,zoom]=initial;update()}
+function reset(){[yaw,pitch,zoom]=inside?roomInitial:initial;update()}
+const roomButton=document.querySelector('#room')
+let priorView,press
+function viewCabin(open){
+ if(open===inside)return
+ if(open){
+  priorView=[yaw,pitch,zoom]
+  document.body.classList.add('scenic')
+ }
+ inside=open
+ document.body.classList.toggle('inside',open)
+ roomButton.setAttribute('aria-pressed',String(open))
+ ;[yaw,pitch,zoom]=open?roomInitial:priorView
+ canvas.style.cursor='';canvas.title=''
+ update()
+}
+roomButton.onclick=()=>viewCabin(!inside)
+new MutationObserver(()=>{
+ if(!document.body.classList.contains('scenic')&&inside)viewCabin(false)
+ update()
+}).observe(document.body,{attributes:true,attributeFilter:['class']})
+function overCabin(e){
+ if(!hit||inside)return false
+ const r=canvas.getBoundingClientRect()
+ const x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*H/r.height)
+ return x>=0&&x<W&&y>=0&&y<H&&!!hit[y*W+x]
+}
+canvas.onpointerup=e=>{
+ if(press&&e.pointerId===press.id&&overCabin(e)&&Math.hypot(e.x-press.x,e.y-press.y)<5){
+  viewCabin(true)
+  roomButton.focus({preventScroll:true})
+ }
+ press=null
+}
+canvas.onpointercancel=()=>press=null
+
 const pointers=new Map()
 const gap=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)||1}
 canvas.onpointerdown=e=>{
  if(e.button!==0)return
+ press=!pointers.size&&overCabin(e)?{id:e.pointerId,x:e.x,y:e.y}:null
+ canvas.style.cursor=''
  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
  canvas.classList.add('dragging')
 }
 canvas.onpointermove=e=>{
  const prev=pointers.get(e.pointerId)
- if(!prev)return
+ if(!prev){
+  const over=overCabin(e)
+  canvas.style.cursor=over?'pointer':''
+  canvas.title=over?roomButton.firstElementChild.textContent:''
+  return
+ }
+ if(press&&Math.hypot(e.x-press.x,e.y-press.y)>=5)press=null
  const d=pointers.size===2?gap():0
  pointers.set(e.pointerId,e)
  if(d)zoom*=gap()/d
@@ -170,6 +311,7 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging')}
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom*=Math.exp(-Math.sign(e.deltaY)*.105);update()},{passive:false})
 canvas.onkeydown=e=>{
+ if(e.key==='Enter'){e.preventDefault();roomButton.click();roomButton.focus({preventScroll:true});return}
  const actions={ArrowRight:()=>yaw-=.14,ArrowLeft:()=>yaw+=.14,ArrowUp:()=>pitch+=.09,ArrowDown:()=>pitch-=.09,'+':()=>zoom*=1.12,'=':()=>zoom*=1.12,'-':()=>zoom/=1.12,Home:reset,'0':reset}
  if(actions[e.key]){e.preventDefault();actions[e.key]();update()}
 }
@@ -178,5 +320,5 @@ document.querySelector('#reset').onclick=reset
 document.querySelector('[data-action="home"]').onclick=reset
 new ResizeObserver(update).observe(canvas)
 render()
-setInterval(waterFrame,50)
+setInterval(animate,50)
 })()
