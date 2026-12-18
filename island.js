@@ -4,21 +4,25 @@
 const canvas=document.querySelector('#island'), ctx=canvas.getContext('2d')
 // Decode the prelit texels once. Each face uses a zero-copy view of the atlas.
 const image=new Image()
-image.src="island-surface.png?v=atm2"
+image.src="island-surface.png?v=atm3"
 await image.decode()
 const atlas=document.createElement('canvas')
 atlas.width=image.width;atlas.height=image.height
 const paint=atlas.getContext('2d')
 paint.drawImage(image,0,0)
 const texels=new Uint32Array(paint.getImageData(0,0,image.width,image.height).data.buffer)
-let offset=0
+// The first two texels store the face count and the start of the water
+// frames. Remaining indices reference shared, prelit surface patches.
+const offset=texels[1]&0xffffff
+let surface=2
 const faces=buildIsland((mat,w,h,shade,dir)=>{
  const solid=/^[0-9a-f]{6}$/.test(mat)
  const W=solid?1:Math.max(1,Math.round(w*16)),H=solid?1:Math.max(1,Math.round(h*16))
- const pixels=texels.subarray(offset,offset+W*H)
- offset+=W*H
+ const start=texels[surface++]&0xffffff
+ const pixels=texels.subarray(start,start+W*H)
  return {W,H,pixels,water:mat==="pond"&&dir===1?1:mat==="fall"&&dir!==1?2:0}
 })
+if(faces.length!==(texels[0]&0xffffff))throw Error('Island model and texture versions differ')
 const initial=[.53,.40,1]
 let [yaw,pitch,zoom]=initial
 let W,H,frame,depth,scheduled=false
