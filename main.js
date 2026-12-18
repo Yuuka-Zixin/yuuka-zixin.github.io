@@ -1,182 +1,96 @@
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
-const apps=all('.win'), desk=$('main'), mobile=matchMedia('(max-width:760px)')
-const titleCN=document.title, cn=new Map(all('[data-en]').map(el=>[el,el.textContent]))
-const labels=new Map(all('[data-label]').map(el=>[el,el.ariaLabel]))
-const tr=(zh,us)=>english?us:zh, pix=id=>'<svg class="pix" aria-hidden="true"><use href="icons.svg#'+id+'"/></svg>'
-let english=new URL(location.href).searchParams.get('lang')==='en',night=false,highest=1,drag=null
-const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), pad=n=>String(n).padStart(2,'0')
-const front=()=>apps.filter(w=>!w.hidden).sort((a,b)=>Number(b.style.zIndex)-Number(a.style.zIndex))[0]
-function reflect(){
- const active=front()
- apps.forEach(w=>{
-  const dock=$('#dock [data-open='+w.id+']')
-  dock.classList.toggle('active',w===active)
-  dock.classList.toggle('live',w.dataset.open==='1')
-  dock.setAttribute('aria-pressed',String(w===active))
-  w.inert=mobile.matches&&w!==active
-  w.classList.toggle('behind',mobile.matches&&w!==active)
- })
- $('#desktop').textContent=active?tr('显示桌面','Desktop'):tr('恢复窗口','Restore')
-}
-function place(w,reset=false){
- if(mobile.matches||w.classList.contains('max')||w.hidden)return
- let x=parseFloat(w.style.left), y=parseFloat(w.style.top)
- const W=desk.clientWidth,H=desk.clientHeight,ww=w.offsetWidth,hh=w.offsetHeight
- if(reset||!Number.isFinite(x)){
-  x=w.id==='about'? Math.max(24,W*.086):Math.min(W-ww-35,W*.49)
-  if(w.id==='lab')x=(W-ww)*.57
- }
- if(reset||!Number.isFinite(y))y=(H-hh)*(w.id==='about'?.48:.5)
- w.style.left=Math.round(clamp(x,10,W-ww-12))+'px'
- w.style.top=Math.round(clamp(y,10,H-hh-10))+'px'
-}
-function focusWin(w){
- if(w!==front()||!w.style.zIndex)w.style.zIndex=++highest
- reflect()
-}
-function show(w,focus=true){
- const restarting=w.dataset.open!=='1'
- const hidden=w.hidden
- w.dataset.open='1';w.hidden=false
- if(hidden){w.classList.remove('appear');void w.offsetWidth;w.classList.add('appear')}
- w.style.zIndex=++highest
- reflect()
- place(w,restarting)
- if(focus)w.focus({preventScroll:true})
-}
-function hide(w,close){
- w.hidden=true
- if(close){
-  w.dataset.open='0';w.classList.remove('max')
-  w.querySelector('.body').scrollTop=0
-  if(w.id==='cv'){$('.preview').scrollTo(0,0);setZoom(false)}
-  if(w.id==='lab')resetGame()
-  if(w.id==='research')all('.expand[aria-expanded="true"]').forEach(b=>b.click())
-  setControls(w)
- }
- reflect()
- if(front())front().focus({preventScroll:true})
- else $('#dock [data-open='+w.id+']').focus({preventScroll:true})
-}
-function maximize(w){
- w.classList.toggle('max');place(w);setControls(w)
-}
-const paths=['M4 17h16','M5 5h14v14H5z','M5 5l14 14M19 5 5 19']
-function setControls(w){
- const max=w.classList.contains('max')
- const names=[tr('最小化','Minimize'),max?tr('还原','Restore'):tr('最大化','Maximize'),tr('关闭','Close')]
- w.querySelectorAll('.cap button').forEach((b,i)=>{
-  b.title=b.ariaLabel=names[i]
-  b.querySelector('path').setAttribute('d',i===1&&max?'M4 8h12v12H4zM8 8V4h12v12h-4':paths[i])
- })
-}
-for(const w of apps){
- w.tabIndex=-1
- w.setAttribute('aria-labelledby',w.id+'-name')
- const cap=document.createElement('div');cap.className='cap'
- cap.innerHTML=pix(w.id)+'<span id="'+w.id+'-name"></span>'+paths.map(d=>'<button><svg viewBox="0 0 24 24"><path d="'+d+'"/></svg></button>').join('')
- w.prepend(cap)
- const dock=document.createElement('button')
- dock.dataset.open=w.id;dock.innerHTML=pix(w.id)+'<span></span>'
- $('#dock').append(dock)
- const [min,max,close]=cap.querySelectorAll('button')
- min.onclick=()=>hide(w,false);max.onclick=()=>maximize(w);close.onclick=()=>hide(w,true)
- cap.ondblclick=e=>{if(!e.target.closest('button'))maximize(w)}
- w.addEventListener('pointerdown',()=>focusWin(w))
- w.addEventListener('focusin',()=>{if(!w.hidden)focusWin(w)})
- cap.onpointerdown=e=>{
-  if(e.button!==0||mobile.matches||e.target.closest('button')||w.classList.contains('max'))return
-  drag={id:e.pointerId,w,x:e.clientX-w.offsetLeft,y:e.clientY-w.offsetTop}
-  cap.setPointerCapture(e.pointerId)
- }
- cap.onpointermove=e=>{
-  if(!drag||drag.w!==w||drag.id!==e.pointerId)return
-  w.style.left=(e.clientX-drag.x)+'px';w.style.top=(e.clientY-drag.y)+'px';place(w)
- }
- cap.onlostpointercapture=()=>drag=null
-}
-all('[data-open]').forEach(b=>b.onclick=()=>{
- const w=document.getElementById(b.dataset.open)
- if(b.parentElement.id==='dock'&&w===front())hide(w,false)
- else show(w)
- if(b.classList.contains('note'))$('.papers').scrollTop=0
+const apps=all('.win'),panel=$('dialog'),dock=$('#dock')
+const cn=new Map(all('[data-en]').map(e=>[e,e.textContent]))
+const labels=new Map(all('[data-label]').map(e=>[e,e.ariaLabel]))
+const tr=(zh,en)=>english?en:zh, titleCN=document.title
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),pad=n=>String(n).padStart(2,'0')
+let english=new URL(location.href).searchParams.get('lang')==='en',night=false,audio=false,active,ac
+try{night=localStorage.getItem('zixin-night')==='true'}catch{}
+const icon=id=>'<svg aria-hidden="true"><use href="items.svg#'+id+'"/></svg>'
+$('.hearts').innerHTML=icon('heart').repeat(10)
+const entries=['home',...apps.map(a=>a.id),'view']
+;['book','gem','scroll','cup','lab','view'].forEach((id,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML=id==='lab'?icon(id).replace('items.svg','icons.svg'):icon(id)
+ b.dataset.action=entries[i+1];dock.append(b)
 })
-let previous=[]
-$('#desktop').onclick=()=>{
- if(front()){
-  previous=apps.filter(w=>!w.hidden).sort((a,b)=>a.style.zIndex-b.style.zIndex)
-  previous.forEach(w=>w.hidden=true);reflect()
- }else{
-  const last=previous.filter(w=>w.dataset.open==='1')
-  ;(last.length?last:[$('#about')]).forEach(w=>show(w,false))
- }
+const slots=all('#dock button')
+function sound(){
+ if(!audio||!window.AudioContext)return
+ ac??=new AudioContext()
+ if(ac.state==='suspended')ac.resume()
+ const note=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime
+ note.type='triangle';note.frequency.value=620
+ note.frequency.exponentialRampToValueAtTime(225,now+.06)
+ gain.gain.setValueAtTime(.12,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.085)
+ note.connect(gain).connect(ac.destination);note.start();note.stop(now+.09)
 }
+function setZoom(on){
+ $('.preview').classList.toggle('zoom',on)
+ $('#zoom').textContent=on?tr('适应宽度','Fit'):tr('放大','Zoom')
+}
+function show(id){
+ const w=apps.find(el=>el.id===id)
+ if(!w)return
+ for(const el of apps)el.hidden=el!==w
+ active=w
+ $('#heading').textContent=tr(w.dataset.cn,w.dataset.enTitle)
+ panel.dataset.section=id;panel.setAttribute('aria-labelledby','heading')
+ if(!panel.open)panel.showModal()
+ $('.close').focus({preventScroll:true})
+ w.querySelector('.body').scrollTop=0
+ slots.forEach(b=>b.classList.toggle('selected',b.dataset.action===id))
+}
+function exitView(){document.body.classList.remove('scenic');slots.at(-1).focus({preventScroll:true})}
+$('#leave').onclick=exitView
+slots.forEach((b,i)=>{
+ if(i===0)return
+ b.onclick=()=>{
+  if(i===slots.length-1){document.body.classList.add('scenic');$('#leave').focus({preventScroll:true})}
+  else show(entries[i])
+ }
+})
+$('.close').onclick=()=>panel.close()
+panel.onclick=e=>{
+ if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}}
+panel.onclose=()=>{
+ active=null
+ slots.forEach((b,i)=>b.classList.toggle('selected',i===0))
+ for(const el of apps)el.hidden=true
+ setZoom(false);resetGame()
+ all('.expand[aria-expanded="true"]').forEach(b=>b.click())
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+}
+all('[data-open]').forEach(b=>b.onclick=()=>show(b.dataset.open))
 all('.expand').forEach(b=>b.onclick=()=>{
  const p=document.getElementById(b.getAttribute('aria-controls'))
  p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden))
  if(!p.hidden)p.scrollIntoView({block:'nearest'})
 })
-function setZoom(on){
- $('.preview').classList.toggle('zoom',on)
- $('#zoom').textContent=on?tr('适应宽度','Fit'):tr('放大','Zoom')
-}
 $('#zoom').onclick=()=>setZoom(!$('.preview').classList.contains('zoom'))
-window.addEventListener('resize',()=>{reflect();apps.forEach(w=>place(w))})
-let talkTimer,hello=0
-function sayHi(){
- const sayings=[tr('你好呀，欢迎来我的桌面！','Hello! Welcome to my desk!'),tr('试试下方的「抓方块」吧！','Try Robo Claw in the dock!'),tr('点月亮，看看夜晚的海。','Try the moon for a night view.'),tr('喵！','Meow!')]
- const bubble=$('.friend span')
- bubble.textContent=sayings[hello++%sayings.length];bubble.hidden=false
- $('.avatar').classList.add('hi')
- clearTimeout(talkTimer)
- talkTimer=setTimeout(()=>{bubble.hidden=true;$('.avatar').classList.remove('hi')},2600)
+function settings(){
+ document.body.classList.toggle('night',night)
+ $('#theme').title=$('#theme').ariaLabel=night?tr('切换白天','Day mode'):tr('切换夜景','Night mode')
+ $('#audio').title=$('#audio').ariaLabel=audio?tr('关闭音效','Mute sounds'):tr('开启音效','Enable sounds')
+ $('#audio').setAttribute('aria-pressed',String(audio))
 }
-$('.friend').onclick=$('.avatar').onclick=sayHi
-let offset=0
-const calendar=$('#calendar')
-function clock(){
- const d=new Date(), start=new Date(d.getFullYear(),d.getMonth()+offset,1)
- const date=english?d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}):`${d.getMonth()+1}月${d.getDate()}日 周${'日一二三四五六'[d.getDay()]}`
- $('#clock').innerHTML='<span>'+date+'</span><b>'+pad(d.getHours())+':'+pad(d.getMinutes())+'</b>'
- $('#clock').ariaLabel=tr('日历 ','Calendar ')+date+' '+pad(d.getHours())+':'+pad(d.getMinutes())
- $('.calHead span').textContent=start.toLocaleDateString(english?'en-US':'zh-CN',{year:'numeric',month:'long'})
- $('.calDays').innerHTML=(english?'SMTWTFS':'日一二三四五六').split('').map(s=>'<span>'+s+'</span>').join('')
- const n=new Date(start.getFullYear(),start.getMonth()+1,0).getDate()
- $('.calGrid').innerHTML='<span></span>'.repeat(start.getDay())+Array.from({length:n},(_,i)=>'<span class="'+(!offset&&i+1===d.getDate()?'today':'')+'">'+(i+1)+'</span>').join('')
-}
-function showCalendar(on){calendar.hidden=!on;$('#clock').setAttribute('aria-expanded',String(on));if(on){offset=0;clock()}}
-$('#clock').onclick=()=>showCalendar(calendar.hidden)
-all('[data-step]').forEach(b=>b.onclick=()=>{offset=Number(b.dataset.step)?offset+Number(b.dataset.step):0;clock()})
-document.addEventListener('click',e=>{if(!e.composedPath().includes($('#clock'))&&!e.composedPath().includes(calendar))showCalendar(false)})
-setInterval(clock,10000)
-function setTheme(on){
- night=on;document.body.classList.toggle('night',on)
- const b=$('#theme')
- b.title=b.ariaLabel=on?tr('切换白天','Day mode'):tr('切换夜景','Night mode')
- b.innerHTML=on?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg>'
-}
-$('#theme').onclick=()=>{setTheme(!night);try{localStorage.setItem('zixin-night',String(night))}catch{}}
-try{night=localStorage.getItem('zixin-night')==='true'}catch{}
+$('#theme').onclick=()=>{night=!night;settings();try{localStorage.setItem('zixin-night',night)}catch{}}
+$('#audio').onclick=()=>{audio=!audio;settings()}
+document.addEventListener('click',e=>{if(e.target.closest('button,a'))sound()})
 function translate(){
- document.documentElement.lang=english?'en':'zh-CN'
- document.title=english?'Zixin Zhu · Robotics · Harbin Institute of Technology':titleCN
- cn.forEach((v,el)=>el.textContent=tr(v,el.dataset.en))
- labels.forEach((v,el)=>el.ariaLabel=tr(v,el.dataset.label))
- $('#lang span').textContent=tr('EN','中文')
- $('#lang').ariaLabel=tr('English','中文')
- $('#dock').ariaLabel=tr('应用栏','Applications')
- $('[data-step="-1"]').ariaLabel=tr('上月','Previous month');$('[data-step="1"]').ariaLabel=tr('下月','Next month')
+ document.documentElement.lang=tr('zh-CN','en')
+ document.title=tr(titleCN,'Zixin Zhu · Robotics · Harbin Institute of Technology')
+ cn.forEach((v,e)=>e.textContent=tr(v,e.dataset.en))
+ labels.forEach((v,e)=>e.ariaLabel=tr(v,e.dataset.label))
+ $('#lang').textContent=tr('EN','中文')
+ $('#lang').title=$('#lang').ariaLabel=tr('English','中文')
+ dock.ariaLabel=tr('快捷栏','Hotbar')
  $('#play').ariaLabel=tr('机械爪抓取方块','Robotic claw and cube')
  $('.preview img').alt=tr('朱梓昕的中文简历','Zixin Zhu’s CV in Chinese')
- $('.friend span').hidden=true
- for(const w of apps){
-  const name=tr(w.dataset.cn,w.dataset.enTitle)
-  w.querySelector('.cap span').textContent=name
-  $('#dock [data-open='+w.id+'] span').textContent=name
-  setControls(w)
- }
- clock();setTheme(night);setZoom($('.preview').classList.contains('zoom'));reflect();updateHint()
- apps.forEach(w=>place(w))
+ const hints=[tr('重置视角','Reset view'),...apps.map(w=>tr(w.dataset.cn,w.dataset.enTitle)),tr('欣赏空岛','Island view')]
+ slots.forEach((b,i)=>b.ariaLabel=b.dataset.tip=hints[i]+' ['+(i+1)+']')
+ $('#reset').title=hints[0]
+ settings();setZoom(false);updateHint()
 }
 $('#lang').onclick=()=>{
  english=!english
@@ -222,16 +136,13 @@ function grab(){
 }
 $('#restart').onclick=resetGame;$('#grab').onclick=grab
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(!calendar.hidden)showCalendar(false);else if(front())hide(front(),false);return}
- if(front()!==$('#lab')||!calendar.hidden||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(document.body.classList.contains('scenic')){if(e.key==='Escape'||e.key==='7')exitView();return}
+ if(!panel.open&&/^[1-7]$/.test(e.key)){slots[Number(e.key)-1].click();return}
+ if(active!==$('#lab'))return
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(pos+(e.key==='ArrowRight'?16:-16))}
- if(e.code==='Space'&&!e.target.closest('nav,header,.cap')){e.preventDefault();if(!e.repeat)grab()}
+ if(e.code==='Space'&&!e.target.closest('.cap,.controls')){e.preventDefault();if(!e.repeat)grab()}
 })
-translate()
-show($('#about'),false)
-function byHash(){
- const id=location.hash.slice(1)
- const w=apps.find(w=>w.id===({home:'about',carve:'research'}[id]||id))
- if(w)show(w,false)
-}
-byHash();window.addEventListener('hashchange',byHash)
+function byHash(){const id=location.hash.slice(1);if(id)show(({home:'about',carve:'research'})[id]||id)}
+slots[0].classList.add('selected');translate();byHash()
+window.addEventListener('hashchange',byHash)

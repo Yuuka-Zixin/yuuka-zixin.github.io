@@ -8,11 +8,12 @@
 <meta property="og:title" content="朱梓昕 Zixin Zhu · Robotics">
 <meta property="og:description" content="哈尔滨工业大学 · 机器人学习与软体机器人 · CARVE, ICLR 2027">
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="main.js"></script>
+<link rel="preload" as="font" href="fusion.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=sky4">
+<script defer src="main.js?v=sky4"></script>
 <link rel="canonical" href="https://yuuka-zixin.github.io/">
 <meta property="og:url" content="https://yuuka-zixin.github.io/">
-<meta property="og:image" content="https://yuuka-zixin.github.io/day.webp">
+<meta property="og:image" content="https://yuuka-zixin.github.io/sky-island.jpg">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="sprite">
@@ -25,35 +26,46 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
 <symbol id="bars" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
 </svg>
-<div class="wall" aria-hidden="true"></div>
+<div class="sky" aria-hidden="true"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div><div class="cloud c5"></div><div class="cloud c6"></div><canvas id="vista"></canvas></div>
 <header>
-<button class="brand" data-open="about"><svg class="pix"><use href="icons.svg#system"/></svg>Zixin OS</button>
-<span class="partition"></span>
-<button id="desktop" data-en="Desktop">显示桌面</button>
-<div class="spacer"></div>
-<button id="theme" aria-label="切换夜景" data-label="Night mode" title="切换夜景"><svg viewBox="0 0 24 24"><path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
-<button id="lang"><svg><use href="#locale"/></svg><span>EN</span></button>
-<span class="partition"></span>
-<button id="clock" aria-expanded="false" aria-controls="calendar"></button>
+<button class="player" data-open="about"><svg class="head"><use href="items.svg#face"/></svg><span>YuukaZixin<span class="hearts" aria-hidden="true"></span></span></button>
+<button class="achievement" data-open="research" aria-label="CARVE 已被 ICLR 2027 录用，查看论文" data-label="CARVE accepted at ICLR 2027. View research"><svg><use href="items.svg#cup"/></svg><span><strong data-en="Achievement unlocked!">成就达成！</strong><br>CARVE · ICLR 2027</span></button>
 </header>
-<aside id="calendar" hidden>
-<div class="calHead"><span></span><button data-step="-1" aria-label="上月">−</button><button data-step="0" data-en="Today">今天</button><button data-step="1" aria-label="下月">+</button></div>
-<div class="calDays"></div><div class="calGrid"></div>
-</aside>
 <main>
-<button class="note" data-open="research" aria-label="CARVE 已被 ICLR 2027 录用，查看论文" data-label="CARVE accepted at ICLR 2027. Read about the paper">
-<span class="tape"></span>
-<span class="note-top"><svg><use href="#news"/></svg><span data-en="News">最新动态</span><time>2026.12</time></span>
-<span class="news-copy"><span data-en="My first-author paper ">我的一作论文 </span><b>CARVE</b><br><span data-en="accepted at ">被 </span><b>ICLR 2027</b><span data-en="!"> 录用啦！</span></span>
-<span class="mini-news"><b>CARVE</b><br><span data-en="Accepted · ICLR 2027">ICLR 2027 已录用</span></span>
-<svg class="party" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#9c4f22" d="M2 22v-4h1v-3h1v-3h1V9h1V6h3v2h2v2h2v2h2v2h2v3h-3v1h-3v1H8v1H5v1z"/><path fill="#ffb622" d="M3 20v-3h1v-3h1v-3h1V8h2v2h2v2h2v2h2v2h-3v1H8v1H5v2z"/><path fill="#fb6354" d="M4 14h2v2h2v2H6v-2H4zm2-5h1v2h2v2h2v2h2v1h-3v-2H8v-2H6zM13 1h2v4h-2zm6 7h2v2h-2z"/><path fill="#2679c4" d="M16 9h-2V7h2V5h2V3h3v2h-2v2h-3zm4 4h3v2h-3zM7 2h2v2H7z"/></svg>
-</button>
-<button class="friend" aria-label="和桌面机器人打招呼" data-label="Say hello to the robot"><span role="status" hidden></span></button>
-<section class="win" id="about" data-cn="关于我" data-en-title="About me">
+<section class="menu">
+<h1 aria-label="Zixin Zhu"><canvas id="wordmark"></canvas><span class="splash">Robotics!</span></h1>
+<p class="bio" data-en="Zixin Zhu · Harbin Institute of Technology">朱梓昕 · 哈尔滨工业大学</p>
+<div class="options">
+<button class="stone green" data-open="about" data-en="About Me">关于我</button>
+<button class="stone" data-open="research" data-en="Research">研究成果</button>
+<button class="stone" data-open="cv" data-en="View CV">查看简历</button>
+<div class="pair"><button class="stone" data-open="honors" data-en="Honors">荣誉奖项</button><a class="stone" href="https://github.com/Yuuka-Zixin" target="_blank" rel="noopener">GitHub</a></div>
+</div>
+</section>
+<section class="scene" aria-label="空岛" data-label="Floating island">
+<canvas id="island" tabindex="0" aria-label="空岛，拖动或方向键旋转，滚轮、双指或加减键缩放，双击复位" data-label="Drag or use arrow keys to orbit. Pinch, scroll or press plus and minus to zoom. Double-click to reset."></canvas>
+<div class="instructions">
+<svg viewBox="0 0 20 20"><path d="M6 1h8v2h2v2h2v10h-2v2h-2v2H6v-2H4v-2H2V5h2V3h2zM4 10v5h2v2h8v-2h2v-5zm0-2h5V3H6v2H4zm7 0h5V5h-2V3h-3z" fill-rule="evenodd"/></svg>
+<span class="mouse" data-en="Drag to rotate · Scroll to zoom">拖动旋转 · 滚轮缩放</span><span class="touch" data-en="Drag to rotate · Pinch to zoom">拖动旋转 · 双指缩放</span>
+<button id="reset" aria-label="重置视角" data-label="Reset view"><svg viewBox="0 0 18 18"><path d="M2 1h2v3h2V2h7v2h2v2h2v7h-2v2h-2v2H6v-2H4v-2H2v-2h2v2h2v2h7v-2h2V6h-2V4H7v2H5v1h4v2H2z"/></svg></button>
+</div></section>
+</main>
+<footer>
+<div class="tools">
+<button id="theme" class="stone" aria-label="切换夜景"><svg viewBox="0 0 20 20"><path class="moon" d="M8 1h3v2H9v6h2v2h2v1h4v-2h2v4h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2V2h2z"/><path class="day" d="M9 0h2v4H9zM9 16h2v4H9zM0 9h4v2H0zm16 0h4v2h-4zM6 6h8v8H6zM3 3h2v2H3zm12 0h2v2h-2zM3 15h2v2H3zm12 0h2v2h-2z"/></svg></button>
+<button id="lang" class="stone">EN</button>
+<button id="audio" class="stone" aria-label="音效"><svg viewBox="0 0 20 20"><path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1z"/><path class="sound" d="M12 7h2v6h-2zm3-3h2v2h2v8h-2v2h-2v-2h2V6h-2z"/><path class="mute" d="M12 7h2v2h2V7h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V9h-2z"/></svg></button>
+</div>
+<div class="inventory"><div class="xp"><b>27</b></div><nav id="dock" aria-label="快捷栏"><button data-action="home"><img src="mark.svg" alt=""></button></nav></div>
+<span class="credit">© 2026 Zixin Zhu</span>
+</footer>
+<button id="leave" class="stone" data-en="Back to menu">返回菜单</button>
+<dialog id="panel"><div class="cap"><span id="heading"></span><button class="close stone" aria-label="关闭" data-label="Close">×</button></div>
+<section class="win" id="about" data-cn="关于我" data-en-title="About me" hidden>
 <div class="body profile">
 <div class="identity">
-<button class="avatar" aria-label="和机器人打招呼" data-label="Say hello"><svg class="pix"><use href="icons.svg#about"/></svg></button>
-<div><h1><span data-en="Zixin Zhu">朱梓昕</span> <small data-en="朱梓昕">Zixin Zhu</small></h1>
+<button class="avatar" data-open="lab" aria-label="抓方块" data-label="Robo Claw"><svg class="pix"><use href="icons.svg#about"/></svg></button>
+<div><h2><span data-en="Zixin Zhu">朱梓昕</span> <small data-en="朱梓昕">Zixin Zhu</small></h2>
 <div class="school"><svg><use href="#school"/></svg><span data-en="Robotics · Harbin Institute of Technology">哈尔滨工业大学 · 机器人工程本科生</span></div></div>
 </div>
 <div class="intro">
@@ -125,6 +137,7 @@
 <p id="hint" role="status"></p>
 <div class="controls"><button data-move="-1" data-en="Left">左移</button><button class="solid" id="grab" data-en="Grab">抓取</button><button data-move="1" data-en="Right">右移</button><button id="restart" data-en="Reset">重置</button></div>
 </div></section>
-</main>
-<nav id="dock" aria-label="应用栏"></nav>
+</dialog>
+<script defer src="scenery.js"></script>
+<script defer src="island.js?v=sky4"></script>
 </body></html>
