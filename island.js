@@ -4,7 +4,7 @@
 const canvas=document.querySelector('#island'), ctx=canvas.getContext('2d')
 // Decode the prelit texels once. Each face uses a zero-copy view of the atlas.
 const image=new Image()
-image.src="island-surface.png?v=atm3"
+image.src="island-surface.png?v=stream2"
 await image.decode()
 const atlas=document.createElement('canvas')
 atlas.width=image.width;atlas.height=image.height
@@ -15,30 +15,86 @@ const texels=new Uint32Array(paint.getImageData(0,0,image.width,image.height).da
 // frames. Remaining indices reference shared, prelit surface patches.
 const offset=texels[1]&0xffffff
 let surface=2
-const faces=buildIsland((mat,w,h,shade,dir)=>{
+const faces=buildIsland((mat,w,h)=>{
  const solid=/^[0-9a-f]{6}$/.test(mat)
  const W=solid?1:Math.max(1,Math.round(w*16)),H=solid?1:Math.max(1,Math.round(h*16))
  const start=texels[surface++]&0xffffff
  const pixels=texels.subarray(start,start+W*H)
- return {W,H,pixels,water:mat==="pond"&&dir===1?1:mat==="fall"&&dir!==1?2:0}
+ return {W,H,pixels}
 })
 if(faces.length!==(texels[0]&0xffffff))throw Error('Island model and texture versions differ')
 const initial=[.53,.40,1]
 let [yaw,pitch,zoom]=initial
 let W,H,frame,depth,scheduled=false
 const moving=matchMedia('(prefers-reduced-motion: no-preference)')
-let waterMap,waterPixels=[],bounds
-// Only recolor visible water fragments between camera changes. Surface
-// ripples and the falls use different frame rates, as in the source pack.
+let waterMap,waterPixels=[],backdrop=[],bounds
+// The opaque pass owns the bed and banks. Rasterize the sloping surface
+// separately, retaining just the nearest water layer at each visible pixel.
+function drawWater(project,scale){
+ waterMap.fill(0)
+ waterPixels.length=backdrop.length=0
+ bounds={left:W,right:0,top:H,bottom:0}
+ const behind=new Uint32Array(frame.data.buffer)
+ const view=([x,y,z,u,v])=>{
+  const [a,b,c]=project([x,y,z])
+  return [a+W/2,b+H/2+.65*scale,c,u,v]
+ }
+ for(const {vertices,kind,normal} of faces.water){
+  if(project(normal)[2]<.0001)continue
+  const [p,q,r]=vertices.map(view)
+  const ux=q[0]-p[0],uy=q[1]-p[1],vx=r[0]-p[0],vy=r[1]-p[1]
+  const det=ux*vy-uy*vx
+  if(Math.abs(det)<.0001)continue
+  const left=Math.max(0,Math.floor(Math.min(p[0],q[0],r[0])))
+  const top=Math.max(0,Math.floor(Math.min(p[1],q[1],r[1])))
+  const right=Math.min(W,Math.ceil(Math.max(p[0],q[0],r[0])))
+  const bottom=Math.min(H,Math.ceil(Math.max(p[1],q[1],r[1])))
+  const mode=kind==='pool'?0:kind==='run'?1:normal[0]?3:2
+  for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+   const dx=x+.5-p[0],dy=y+.5-p[1]
+   const u=(dx*vy-dy*vx)/det,v=(dy*ux-dx*uy)/det,w=1-u-v
+   if(Math.min(u,v,w)<-1e-6)continue
+   const i=y*W+x,z=p[2]*w+q[2]*u+r[2]*v
+   if(z<=depth[i])continue
+   depth[i]=z
+   if(!waterMap[i]){
+    waterPixels.push(i)
+    backdrop.push(behind[i])
+    bounds.left=Math.min(bounds.left,x);bounds.right=Math.max(bounds.right,x)
+    bounds.top=Math.min(bounds.top,y);bounds.bottom=Math.max(bounds.bottom,y)
+   }
+   const col=Math.floor((p[3]*w+q[3]*u+r[3]*v)*16)&15
+   const t=p[4]*w+q[4]*u+r[4]*v
+   const row=Math.floor(t*16)&15
+   // Fade only below the rocks so the fall trails into the distant haze.
+   const mist=kind==='fall'?Math.round(31*Math.max(0,Math.min(1,(t-4.65)/2.35))):0
+   waterMap[i]=1+col+16*row+256*mode+1024*mist
+  }
+ }
+ paintWater(moving.matches?performance.now():0)
+}
+// Preserve the water sprite's 180/255 alpha against the sky. Over a
+// submerged block, attenuate its warm tones before blending the surface.
+function paintWater(now){
+ const still=offset+(Math.floor(now/100)%32)*256
+ const flow=offset+8192+(Math.floor(now/50)%32)*256
+ const color=new Uint32Array(frame.data.buffer)
+ for(let k=0;k<waterPixels.length;k++){
+  const i=waterPixels[k],code=waterMap[i]-1,mode=(code>>8)&3
+  const src=texels[(mode===0?still:flow)+(code&255)],dst=backdrop[k]
+  const light=mode===3 ? .73 : mode===2 ? .88 : 1
+  const mist=(code>>10)/31
+  const coverage=1-mist*mist*(3-2*mist)
+  const a=dst?180/255*coverage:1
+  const red=(src&255)*light*a+(dst&255)*(1-.58*coverage)*(1-a)
+  const green=((src>>8)&255)*light*a+((dst>>8)&255)*(1-.33*coverage)*(1-a)
+  const blue=((src>>16)&255)*light*a+((dst>>16)&255)*(1-a)
+  color[i]=((dst?255:180*coverage)<<24)|(blue<<16)|(green<<8)|red
+ }
+}
 function waterFrame(){
  if(!moving.matches||document.hidden||!waterPixels.length||document.querySelector('#panel[open]'))return
- const now=performance.now(),pool=offset+(Math.floor(now/100)%32)*256
- const falls=offset+8192+(Math.floor(now/50)%32)*256
- const color=new Uint32Array(frame.data.buffer)
- for(const i of waterPixels){
-  const texel=waterMap[i]-1
-  if(texel>=0)color[i]=texels[(texel<256?pool:falls)+(texel&255)]
- }
+ paintWater(performance.now())
  const {left,right,top,bottom}=bounds
  ctx.putImageData(frame,0,0,left,top,right-left+1,bottom-top+1)
 }
@@ -53,8 +109,6 @@ function render(){
   depth=new Float32Array(W*H)
   waterMap=new Uint16Array(W*H)
  }
- waterPixels.length=0
- bounds={left:W,right:0,top:H,bottom:0}
  depth.fill(-Infinity)
  const color=new Uint32Array(frame.data.buffer)
  color.fill(0)
@@ -84,19 +138,11 @@ function render(){
      const pixel=f.pixels[(v*f.H|0)*f.W+(u*f.W|0)]
      if(!pixel)continue
      depth[i]=z;color[i]=pixel
-     waterMap[i]=0
-     if(f.water){
-      const col=(u*f.W|0)&15,row=(v*f.H|0)
-      if(f.water===2&&row<9)continue
-      waterMap[i]=1+col+16*(f.water===1?row:16+((f.H-1-row)&15))
-      waterPixels.push(i)
-      bounds.left=Math.min(bounds.left,x);bounds.right=Math.max(bounds.right,x)
-      bounds.top=Math.min(bounds.top,y);bounds.bottom=Math.max(bounds.bottom,y)
-     }
     }
    }
   }
  }
+ drawWater(project,scale)
  ctx.putImageData(frame,0,0)
 }
 function update(){

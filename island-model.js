@@ -25,7 +25,7 @@ function box(x,y,z,w,h,d,mat,grid=false){
   const axis=a=>a.map((n,i)=>n*size[i])
   const a=axis(u),b=axis(v)
   const base=axis(o).map((n,i)=>n+p[i])
-  const shade=(mat==='fall'||mat==='pond'?0.5+sh*.52:sh)*light*(adjacent?.mat ? .71 : 1)
+  const shade=sh*light*(adjacent?.mat ? .71 : 1)
   faces.push({normal,base,a,b,...texture(mat,Math.max(...a),Math.max(...b),shade,dir,...base,heights)})
  })
 }
@@ -40,15 +40,14 @@ for(let x=-7;x<=6;x++)for(let z=-6;z<=5;z++){
   cube(x,y,z,mat)
  }
 }
-for(const [x,z] of [[-1,1],[-2,1],[-1,2],[-2,2],[-2,3],[-1,3],[-1,4],[0,4],[0,3],[0,2]]){
- if(heights.has(x+','+z))cube(x,-1,z,'pond')
+// Carve a one-block-deep bed. Let the bank sides and the bed render
+// through the water, instead of covering them with solid blue cubes.
+const pool=[[-1,1],[-2,1],[-1,2],[-2,2],[-2,3],[-1,3],[-1,4],[0,4],[0,3],[0,2]]
+for(const [x,z] of pool){
+ terrain.delete(pos(x,-1,z))
+ heights.delete(x+','+z)
 }
-for(let x=-1;x<1;x++){
- const edge=heights.has(x+',5')?6:5
- if(edge===6)cube(x,-1,5,'pond')
- box(x,-5.9+(x?.45:0),edge-.09,1,5.9-(x?.45:0),.39,'fall')
- for(let i=0;i<11;i++)box(x+rand(),-5.1-rand()*1.65,edge+rand()*.5,.09,.12+rand()*.25,.095,rand()<.5?'a8efff':'58bfff')
-}
+seed=101473450 // Keep the oak independent of how the outlet is drawn.
 // Oak trunk, a stepped canopy and a few exposed branches.
 for(let y=1;y<5;y++)cube(-4,y,-1,'wood')
 cube(-3,3,-1,'wood');cube(-3,4,-1,'wood');cube(-4,3,-2,'wood')
@@ -59,13 +58,57 @@ for(let y=4;y<=7;y++)for(let x=-6;x<=-2;x++)for(let z=-3;z<=1;z++){
 }
 for(const [x,y,z] of [[-6,3,0],[-2,3,-2],[-5,3,-3],[-3,3,1]])cube(x,y,z,'leaf')
 for(const {x,y,z,mat} of terrain.values())box(x,y,z,1,1,1,mat,true)
-// Little timber field station with a gable roof, glazed windows and chimney.
-box(.1,0,-3.4,4,2.45,3.6,'board')
-for(const x of [.02,3.8])for(const z of [-3.5,-.06])box(x,0,z,.35,2.55,.37,'wood')
-for(let i=0;i<4;i++){
- const span=4-i*.98
- box(2.1-span/2,2.43+i*.44,-3.36,span,.45,3.52,'board')
+// A hollow timber shell, including openings behind the top half of the door.
+// Panes sit halfway through the walls, with a 2/16-block gap between faces.
+function pane(x,y,z,side=false){
+ const normal=side?[1,0,0]:[0,0,1],a=side?[0,0,1]:[1,0,0]
+ for(const sign of [-1,1]){
+  const base=[x,y,z].map((n,i)=>n+normal[i]*sign/16)
+  faces.push({normal:normal.map(n=>sign*n),base,a,b:[0,1,0],
+   ...texture('glass',1,1,1,side?0:2,...base)})
+ }
 }
+// The inner walls and floor are in shade. The opposite wall is visible as
+// the viewing angle changes, including through the cutouts in the oak door.
+box(.10,0,-3.40,4,.07,3.6,'trim')
+box(.35,.07,-3.14,3.5,.01,3.09,'interior')
+box(.10,0,-3.40,4,2.45,.25,'board')
+box(.10,0,-3.15,.25,2.45,3.1,'board')
+box(.35,.07,-3.15,3.50,2.38,.01,'interior')
+box(.35,.07,-3.14,.01,2.38,3.09,'interior')
+// Front wall, with a one-block-wide door and a window beside it.
+function front(x,y,w,h){box(x,y,-.05,w,h,.25,'board')}
+front(.10,0,.65,2.45)
+front(.75,1.95,1, .5)
+front(1.75,0,.55,2.45)
+front(2.30,0,1,.80)
+front(2.30,1.80,1,.65)
+front(3.30,0,.80,2.45)
+pane(2.30,.80,.075)
+box(.75,0,.02,1,.975,.15,'door')
+box(.75,.975,.02,1,.975,.15,'doorTop')
+box(.57,0,.32,1.4,.18,.56,'cobble')
+// East wall.
+box(3.85,0,-3.15,.25,2.45,.95,'board')
+box(3.85,0,-2.20,.25,.80,1,'board')
+box(3.85,1.80,-2.20,.25,.65,1,'board')
+box(3.85,0,-1.20,.25,2.45,1.15,'board')
+pane(3.975,.8,-2.2,true)
+for(const x of [.02,3.8])for(const z of [-3.5,-.06])box(x,0,z,.35,2.55,.37,'wood')
+// The attic has an actual recess behind its pane too.
+box(.10,2.43,-3.36,4,.23,3.52,'board')
+box(1.6,2.66,-3.09,1,.01,3,'interior')
+for(const x of [1.60,2.59])box(x,2.67,-3.09,.01,1.06,3,'interior')
+for(let i=0;i<4;i++){
+ const span=4-i*.98,lo=2.1-span/2,y=2.43+i*.44
+ if(i===3){box(lo,y,-3.36,span,.45,3.52,'board');continue}
+ box(lo,y,-3.36,span,.45,.25,'board')
+ box(lo,y,-3.11,span,.45,.02,'interior')
+ for(const x of [lo,2.60])box(x,y,-3.09,(span-1)/2,.45,3.25,'board')
+}
+box(1.6,2.66,-.09,1,.07,.25,'board')
+box(1.6,3.73,-.09,1,.08,.25,'board')
+pane(1.60,2.73,.035)
 for(let i=0;i<5;i++)for(const side of [-1,1]){
  const x=2.1+side*(2.4-i*.53)-.33
  box(x,2.15+i*.48,-3.95,.67,.52,4.74,'red')
@@ -74,17 +117,6 @@ for(let i=0;i<5;i++)for(const side of [-1,1]){
 box(1.83,4.49,-4,.55,.33,4.89,'red')
 box(2.92,3.1,-2.9,.72,1.99,.74,'cobble');box(2.83,5.09,-2.99,.9,.19,.92,'slate')
 for(let j=0;j<4;j++)box(3.08+j*.23,5.58+j*.51,-2.95-j*.14,.27+.06*j,.27+j*.05,.3+j*.06,'eef7fa')
-box(.73,.01,.21,1.05,1.95,.1,'wood')
-box(.80,.06,.32,.91,.92,.05,'door')
-box(.80,.98,.32,.91,.91,.05,'doorTop')
-box(.57,0,.32,1.4,.18,.56,'cobble')
-function windowPane(x,y,z,s,side=false){
- const part=(u,v,f,w,h,d,m)=>side?box(x+f,y+v*s,z+u*s,d,h*s,w*s,m):box(x+u*s,y+v*s,z+f,w*s,h*s,d,m)
- part(0,0,0,1,1,.09,'trim');part(.09,.09,.1,.82,.82,.05,'glass')
- part(.455,.05,.15,.09,.9,.07,'board');part(.05,.46,.15,.9,.09,.07,'board')
- part(-.09,-.06,.08,1.18,.13,.27,'wood')
-}
-windowPane(2.28,.78,.21,1.05);windowPane(1.78,2.81,.18,.64);windowPane(4.1,.8,-2.21,1.08,true)
 for(const [x,z] of [[1,1],[2,1],[2,2],[2,3],[3,3]])box(x,.005,z,.94,.035,.93,'path')
 function fence(x,z,n,axis){
  for(let i=0;i<n;i++){
@@ -93,6 +125,7 @@ function fence(x,z,n,axis){
  }
 }
 fence(3.06,3.04,3,1);fence(5.06,.04,4,0);fence(-5.03,2.45,3,1)
+seed=2282069129 // Preserve the original meadow placement.
 const flowers={'ff5040':'poppy','fffce6':'daisy','ffbd14':'gold','f979ad':'aster','ff3b2e':'poppy','fffceb':'daisy','ffda38':'gold'}
 function sprout(x,y,z,c){
  const mat=flowers[c]||'tuft'
@@ -114,5 +147,45 @@ for(const [x,y,z,s] of [[-8.9,-1.5,-2,.82],[7.8,-1,-1,.68],[7.3,-2.3,-.5,.38],[-
  box(x,y,z,s,s,s,y>-2?'grass':'rock')
  if(y>-2){box(x+.07,y-s*.6,z+.07,s*.7,s*.6,s*.7,'earth');sprout(x+s*.48,y+s,z+s*.5,'ffda38')}
 }
+// Solid neighbours contribute no air to a corner. Weight a level-eight
+// source more heavily than running water to keep the pool nearly level.
+function surfaceMesh(){
+ const cells=new Map(),mesh=[]
+ for(const [x,z] of pool)cells.set(x+','+z,z===4?7:8)
+ for(const x of [-1,0])cells.set(x+',5',6)
+ const corner=(x,z)=>{
+  let weight=0,height=0
+  for(const i of [x-1,x])for(const k of [z-1,z]){
+   const n=cells.get(i+','+k)||0
+   if(!n&&terrain.has(pos(i,-1,k)))continue
+   const w=n===8?10:1
+   height+=w*n/9;weight+=w
+  }
+  return -1+height/weight-.001
+ }
+ // Each vertex contains its position and texture coordinates in blocks.
+ function quad(a,b,c,d,kind,normal){
+  mesh.push({vertices:[a,b,c],kind,normal},{vertices:[a,c,d],kind,normal})
+ }
+ for(const key of cells.keys()){
+  const [x,z]=key.split(',').map(Number)
+  const vertex=(u,v)=>[x+u,corner(x+u,z+v),z+v,u,v]
+  quad(vertex(0,0),vertex(1,0),vertex(1,1),vertex(0,1),z>=3?'run':'pool',[0,1,0])
+ }
+ // One full grid cell beyond the bank. The top and the vertical faces
+ // share all edge vertices. Align the side texture to the world Y axis.
+ function wall(x,z,X,Z,normal,base=-7){
+  const v=(a,b,u,h)=>[a,h,b,u,-h]
+  quad(v(x,z,0,corner(x,z)),v(X,Z,1,corner(X,Z)),v(X,Z,1,base),v(x,z,0,base),'fall',normal)
+ }
+ for(const x of [-1,0]){
+  wall(x,6,x+1,6,[0,0,1])
+  wall(x+1,5,x,5,[0,0,-1])
+ }
+ wall(-1,5,-1,6,[-1,0,0])
+ wall(1,6,1,5,[1,0,0])
+ return mesh
+}
+faces.water=surfaceMesh()
 return faces
 }
