@@ -1,0 +1,7 @@
+Zixin Zhu’s floating island is an independent portfolio scene.
+The island, landscape and grass icon use block artwork adapted from
+Minecraft Java Edition 1.20.1 by Mojang Studios, with scene-specific
+lighting, vegetation tints and water animation.
+
+This site is not an official Minecraft product and is not approved by
+or associated with Mojang or Microsoft.

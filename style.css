@@ -212,7 +212,7 @@ article+article{border-top:2px dashed #cacac1;padding-top:22px;margin-top:22px}
 }
 /* Projected valley, daylight and nightfall */
 .sky{background:linear-gradient(#6298f2 0%,#94b9f7 34%,#c9def6 53%,#c6e3fb 76%)}
-.valley{position:absolute;inset:8% -1% -1%;background:url(valley.webp) center bottom/100% 100% no-repeat;mask-image:linear-gradient(transparent 32%,#000 51%);filter:blur(1.5px) saturate(.98)}
+.valley{position:absolute;inset:8% -1% -1%;background:url(valley.webp?v=atm2) center bottom/100% 100% no-repeat;mask-image:linear-gradient(transparent 32%,#000 51%);filter:blur(1.5px) saturate(.98)}
 #vista{height:94%;width:115%;left:-11%;mask-image:linear-gradient(#000 5%,#ffffffab 33%,transparent 55%);opacity:.8;animation:wind 75s ease-in-out infinite alternate}
 @keyframes wind{to{transform:translateX(7%)}}
 .night .valley{filter:brightness(.37) saturate(.86) hue-rotate(43deg) blur(1.6px)}
