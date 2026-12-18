@@ -81,15 +81,37 @@ const facadeStart=faces.length
 // Front wall, with a one-block-wide door and a window beside it.
 function front(x,y,w,h){box(x,y,-.05,w,h,.25,'board')}
 front(.10,0,.65,2.45)
-front(.75,1.95,1, .5)
+front(.75,2.08,1,.37)
 front(1.75,0,.55,2.45)
 front(2.30,0,1,.80)
 front(2.30,1.80,1,.65)
 front(3.30,0,.80,2.45)
 pane(2.30,.80,.075)
-box(.75,0,.02,1,.975,.15,'door')
-box(.75,.975,.02,1,.975,.15,'doorTop')
-box(.57,0,.32,1.4,.18,.56,'cobble')
+// The outside left corner is the hinge. Both halves swing as one, just
+// above the stone step. Always rotate from the original pose to avoid drift.
+const hinge=.75,frontZ=.2,thickness=3/16,doorStart=faces.length
+box(hinge,.08,frontZ-thickness,1,1,thickness,'door')
+box(hinge,1.08,frontZ-thickness,1,1,thickness,'doorTop')
+const leaf=faces.slice(doorStart)
+const closed=leaf.map(f=>({...f}))
+for(const f of leaf)f.door=true
+// Include the whole opening and the cutouts in the moving panel for picking.
+const opening={base:[hinge,.08,frontZ],normal:[0,0,1],a:[1,0,0],b:[0,2,0],pick:true}
+const panel={...opening,twoSided:true}
+faces.door={opening,panel,setAngle(angle){
+ const c=Math.cos(angle),s=Math.sin(angle)
+ const rotate=([x,y,z])=>[c*x-s*z,y,s*x+c*z]
+ const point=([x,y,z])=>{
+  const [u,v,w]=rotate([x-hinge,y,z-frontZ])
+  return [u+hinge,v,w+frontZ]
+ }
+ leaf.forEach((f,i)=>{
+  f.base=point(closed[i].base)
+  for(const k of ['a','b','normal'])f[k]=rotate(closed[i][k])
+ })
+ panel.a=rotate(opening.a)
+}}
+box(.57,0,.2,1.4,.079,.68,'cobble')
 // East wall.
 box(3.85,0,-3.15,.25,2.45,.95,'board')
 box(3.85,0,-2.20,.25,.80,1,'board')

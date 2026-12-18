@@ -1,4 +1,4 @@
-@font-face{font-family:Pixel;src:url(ui.woff2?v=hearth2) format("woff2");font-display:swap}
+@font-face{font-family:Pixel;src:url(ui.woff2?v=hinge2) format("woff2");font-display:swap}
 @font-face{font-family:Title;src:url(pixel.ttf) format("truetype");font-display:swap}
 *{box-sizing:border-box}
 :root{--ink:#1c2025;--txt:2px 2px 0 #283751;--ui:Pixel,monospace;--edge:clamp(18px,2.5vw,48px)}
@@ -301,9 +301,13 @@ article+article{border-top:2px dashed #cacac1;padding-top:22px;margin-top:22px}
  :lang(zh-CN) .instructions :is(.touch,.mouse):after{content:"旋转 · 缩放";font-size:14px}
  :lang(en) .instructions :is(.touch,.mouse):after{font-size:14px}
 }
+#door,#door span+span,#door[aria-pressed=true] span:first-child{display:none}
+#door[aria-pressed=true] span+span{display:inline}
+.scenic:not(.inside) #door{display:flex;position:fixed;top:14px;left:50%;translate:-50% 0;height:46px}
 #room,#room span+span,.inside #room span:first-child{display:none}
 .scenic #room{display:flex;position:fixed;right:14px;top:14px;height:46px}
 .inside #room span+span{display:inline}
 .inside .sky:after{content:"";position:absolute;inset:0;z-index:2;background:#0c1120a6;backdrop-filter:blur(5px)}
 .inside #island{animation:none;filter:drop-shadow(0 13px 18px #11152566)}
-@media(max-width:450px){.scenic :is(#leave,#room){font-size:16px;height:42px}}
+@media(max-width:450px){.scenic :is(#leave,#room,#door){font-size:16px;height:42px}}
+@media(max-width:470px){:lang(en) .scenic :is(#leave,#room,#door){font-size:clamp(12px,3.6vw,16px);padding-inline:.38em}}

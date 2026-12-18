@@ -4,7 +4,7 @@
 const canvas=document.querySelector('#island'), ctx=canvas.getContext('2d')
 // Decode the prelit texels once. Each face uses a zero-copy view of the atlas.
 const image=new Image()
-image.src="island-surface.png?v=hearth2"
+image.src="island-surface.png?v=hinge2"
 await image.decode()
 const atlas=document.createElement('canvas')
 atlas.width=image.width;atlas.height=image.height
@@ -23,6 +23,31 @@ const faces=buildIsland((mat,w,h)=>{
  return {W,H,pixels}
 })
 if(faces.length!==(texels[0]&0xffffff))throw Error('Island model and texture versions differ')
+// Last two faces are invisible picking surfaces. Depth-test them after
+// drawing the island, so the roof and walls still block clicks from behind.
+const exterior=[...faces,faces.door.opening,faces.door.panel]
+const doorButton=document.querySelector('#door')
+let doorOpen=false,swing=0,lastSwing=0
+function toggleDoor(){
+ doorOpen=!doorOpen
+ doorButton.setAttribute('aria-pressed',String(doorOpen))
+ canvas.title=''
+ lastSwing=performance.now()
+ update()
+}
+doorButton.onclick=toggleDoor
+document.addEventListener('keydown',e=>{
+ if(e.key.toLowerCase()!=='d'||e.altKey||e.ctrlKey||e.metaKey||e.repeat||inside||document.querySelector('#panel[open]'))return
+ doorButton.click()
+})
+function swingDoor(){
+ const now=performance.now(),step=moving.matches?(now-lastSwing)/230:1
+ lastSwing=now
+ swing=doorOpen?Math.min(1,swing+step):Math.max(0,swing-step)
+ const eased=swing*swing*(3-2*swing)
+ faces.door.setAngle(eased*Math.PI/2)
+ if(swing!==Number(doorOpen))update()
+}
 const initial=[.53,.40,1],roomInitial=[.53,.49,1]
 let inside=false,hit
 let [yaw,pitch,zoom]=initial
@@ -121,7 +146,7 @@ function lightInterior(project,scale,center){
  const pixels=new Uint32Array(frame.data.buffer)
  for(const [point,normal] of [
   [[2.8,1.30,.075],[0,0,1]],[[3.975,1.30,-1.7],[1,0,0]],
-  [[2.1,3.23,.035],[0,0,1]],[[1.25,1.58,.17],[0,0,1]]
+  [[2.1,3.23,.035],[0,0,1]],[[1.25,1.58-.55*swing,.2],[0,0,1]]
  ]){
   const dot=project(normal)[2]
   if(dot<=0)continue
@@ -130,7 +155,7 @@ function lightInterior(project,scale,center){
   for(let j=Math.max(0,Math.floor(y-r));j<Math.min(H,y+r);j++){
    for(let i=Math.max(0,Math.floor(x-r));i<Math.min(W,x+r);i++){
     const k=j*W+i
-    if(hit[k]!==2)continue
+    if((hit[k]&3)!==2)continue
     const d=Math.max(0,1-((i-x)**2+(j-y)**2)/(r*r))
     if(d===0)continue
     const c=pixels[k],energy=(night ? .82 : .48)*(.45+.55*d)*(1-.55*((c&255)/255))
@@ -208,7 +233,8 @@ function render(){
  const scale=(inside?Math.min(W/6.65,H/6.25):Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6))*zoom
  const project=([x,y,z])=>[(c*x-s*z)*scale,((s*x+c*z)*b-y*a)*scale,(s*x+c*z)*a+y*b]
  const center=inside?project([2.1,1.08,-1.6]):[0,-.65*scale]
- for(const f of faces){
+ if(swing!==Number(doorOpen))swingDoor()
+ for(const f of inside?faces:exterior){
   if(inside ? !f.room : f.cutawayOnly)continue
   if(!f.twoSided&&project(f.normal)[2]<.001)continue
   let [x0,y0,z0]=project(f.base)
@@ -228,10 +254,14 @@ function render(){
     const v=(dy*ux-dx*uy)/det
     if(v<0||v>=1)continue
     const i=y*W+x,z=z0+uz*u+vz*v
+    if(f.pick){
+     if(z>=depth[i]-.001)hit[i]|=4
+     continue
+    }
     if(z>depth[i]){
      const pixel=f.pixels[(v*f.H|0)*f.W+(u*f.W|0)]
      if(!pixel)continue
-     depth[i]=z;color[i]=pixel;hit[i]=f.indoor?2:f.cabin?1:0
+     depth[i]=z;color[i]=pixel;hit[i]=f.door?4:f.indoor?2:f.cabin?1:0
     }
    }
   }
@@ -269,16 +299,29 @@ new MutationObserver(()=>{
  if(!document.body.classList.contains('scenic')&&inside)viewCabin(false)
  update()
 }).observe(document.body,{attributes:true,attributeFilter:['class']})
-function overCabin(e){
+function targetAt(e){
  if(!hit||inside)return false
  const r=canvas.getBoundingClientRect()
  const x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*H/r.height)
- return x>=0&&x<W&&y>=0&&y<H&&!!hit[y*W+x]
+ if(x<0||x>=W||y<0||y>=H)return null
+ const id=hit[y*W+x]
+ if(id&4)return doorButton
+ // Give fingers a little extra width on the narrow edge of the door.
+ if(e.pointerType==='touch'){
+  const pad=Math.ceil(6*W/r.width)
+  for(let i=Math.max(0,x-pad);i<=Math.min(W-1,x+pad);i++){
+   if(hit[y*W+i]&4)return doorButton
+  }
+ }
+ return id?roomButton:null
 }
 canvas.onpointerup=e=>{
- if(press&&e.pointerId===press.id&&overCabin(e)&&Math.hypot(e.x-press.x,e.y-press.y)<5){
-  viewCabin(true)
-  roomButton.focus({preventScroll:true})
+ if(press&&e.pointerId===press.id&&Math.hypot(e.x-press.x,e.y-press.y)<5){
+  if(press.target===doorButton)doorButton.click()
+  else if(targetAt(e)===roomButton){
+   viewCabin(true)
+   roomButton.focus({preventScroll:true})
+  }
  }
  press=null
 }
@@ -288,7 +331,8 @@ const pointers=new Map()
 const gap=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)||1}
 canvas.onpointerdown=e=>{
  if(e.button!==0)return
- press=!pointers.size&&overCabin(e)?{id:e.pointerId,x:e.x,y:e.y}:null
+ const target=!pointers.size&&targetAt(e)
+ press=target?{id:e.pointerId,x:e.x,y:e.y,target}:null
  canvas.style.cursor=''
  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
  canvas.classList.add('dragging')
@@ -296,9 +340,9 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  const prev=pointers.get(e.pointerId)
  if(!prev){
-  const over=overCabin(e)
+  const over=targetAt(e)
   canvas.style.cursor=over?'pointer':''
-  canvas.title=over?roomButton.firstElementChild.textContent:''
+  canvas.title=over===doorButton?doorButton.children[Number(doorOpen)].textContent+' [D]':over?roomButton.firstElementChild.textContent:''
   return
  }
  if(press&&Math.hypot(e.x-press.x,e.y-press.y)>=5)press=null
@@ -315,7 +359,7 @@ canvas.onkeydown=e=>{
  const actions={ArrowRight:()=>yaw-=.14,ArrowLeft:()=>yaw+=.14,ArrowUp:()=>pitch+=.09,ArrowDown:()=>pitch-=.09,'+':()=>zoom*=1.12,'=':()=>zoom*=1.12,'-':()=>zoom/=1.12,Home:reset,'0':reset}
  if(actions[e.key]){e.preventDefault();actions[e.key]();update()}
 }
-canvas.ondblclick=reset
+canvas.ondblclick=e=>{if(targetAt(e)!==doorButton)reset()}
 document.querySelector('#reset').onclick=reset
 document.querySelector('[data-action="home"]').onclick=reset
 new ResizeObserver(update).observe(canvas)

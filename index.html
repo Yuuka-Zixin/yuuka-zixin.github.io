@@ -8,9 +8,9 @@
 <meta property="og:title" content="朱梓昕 Zixin Zhu · Robotics">
 <meta property="og:description" content="哈尔滨工业大学 · 机器人学习与软体机器人 · CARVE, ICLR 2027">
 <link rel="icon" href="grass-block.png">
-<link rel="preload" as="image" href="island-surface.png?v=hearth2">
-<link rel="preload" as="font" href="ui.woff2?v=hearth2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=hearth2">
+<link rel="preload" as="image" href="island-surface.png?v=hinge2">
+<link rel="preload" as="font" href="ui.woff2?v=hinge2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=hinge2">
 <script defer src="main.js?v=sky9"></script>
 <link rel="canonical" href="https://yuuka-zixin.github.io/">
 <meta property="og:url" content="https://yuuka-zixin.github.io/">
@@ -44,7 +44,7 @@
 </div>
 </section>
 <section class="scene" aria-label="空岛" data-label="Floating island">
-<canvas id="island" tabindex="0" aria-label="点击小屋或按回车查看屋内，拖动或方向键旋转，滚轮、双指或加减键缩放，双击复位" data-label="Click the cabin or press Enter to look inside. Drag or use arrow keys to orbit. Pinch, scroll or press plus and minus to zoom. Double-click to reset."></canvas>
+<canvas id="island" tabindex="0" aria-label="点门或按 D 开关木门，点击小屋其他位置或按回车查看屋内，拖动或方向键旋转，滚轮、双指或加减键缩放，双击复位" data-label="Click the door or press D to toggle it. Click elsewhere on the cabin or press Enter to look inside. Drag or use arrow keys to orbit. Pinch, scroll or press plus and minus to zoom. Double-click to reset."></canvas>
 <div class="instructions">
 <svg viewBox="0 0 20 20"><path d="M6 1h8v2h2v2h2v10h-2v2h-2v2H6v-2H4v-2H2V5h2V3h2zM4 10v5h2v2h8v-2h2v-5zm0-2h5V3H6v2H4zm7 0h5V5h-2V3h-3z" fill-rule="evenodd"/></svg>
 <span class="mouse" data-en="Drag to rotate · Scroll to zoom">拖动旋转 · 滚轮缩放</span><span class="touch" data-en="Drag to rotate · Pinch to zoom">拖动旋转 · 双指缩放</span>
@@ -61,6 +61,7 @@
 <span class="credit">© 2026 Zixin Zhu</span>
 </footer>
 <button id="leave" class="stone" data-en="Back to menu">返回菜单</button>
+<button id="door" class="stone" aria-keyshortcuts="D" aria-pressed="false"><span data-en="Open door">开门</span><span data-en="Close door">关门</span></button>
 <button id="room" class="stone" aria-pressed="false"><span data-en="View workshop">查看屋内</span><span data-en="Back to island">返回空岛</span></button>
 <dialog id="panel"><div class="cap"><span id="heading"></span><button class="close stone" aria-label="关闭" data-label="Close">×</button></div>
 <section class="win" id="about" data-cn="关于我" data-en-title="About me" hidden>
@@ -141,6 +142,6 @@
 </div></section>
 </dialog>
 <script defer src="scenery.js?v=sky9"></script>
-<script defer src="island-model.js?v=hearth2"></script>
-<script defer src="island.js?v=hearth2"></script>
+<script defer src="island-model.js?v=hinge2"></script>
+<script defer src="island.js?v=hinge2"></script>
 </body></html>
