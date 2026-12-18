@@ -9,8 +9,8 @@
 <meta property="og:description" content="哈尔滨工业大学 · 机器人学习与软体机器人 · CARVE, ICLR 2027">
 <link rel="icon" href="mark.svg">
 <link rel="preload" as="font" href="fusion.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=sky4">
-<script defer src="main.js?v=sky4"></script>
+<link rel="stylesheet" href="style.css?v=sky9">
+<script defer src="main.js?v=sky9"></script>
 <link rel="canonical" href="https://yuuka-zixin.github.io/">
 <meta property="og:url" content="https://yuuka-zixin.github.io/">
 <meta property="og:image" content="https://yuuka-zixin.github.io/sky-island.jpg">
@@ -26,17 +26,17 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
 <symbol id="bars" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
 </svg>
-<div class="sky" aria-hidden="true"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div><div class="cloud c5"></div><div class="cloud c6"></div><canvas id="vista"></canvas></div>
+<div class="sky" aria-hidden="true"><div class="sun"></div><canvas id="vista"></canvas><div class="valley"></div></div>
 <header>
-<button class="player" data-open="about"><svg class="head"><use href="items.svg#face"/></svg><span>YuukaZixin<span class="hearts" aria-hidden="true"></span></span></button>
-<button class="achievement" data-open="research" aria-label="CARVE 已被 ICLR 2027 录用，查看论文" data-label="CARVE accepted at ICLR 2027. View research"><svg><use href="items.svg#cup"/></svg><span><strong data-en="Achievement unlocked!">成就达成！</strong><br>CARVE · ICLR 2027</span></button>
+<button class="player" data-open="about"><svg class="head"><use href="items.svg?v=sky9#face"/></svg><span>YuukaZixin</span></button>
+<button class="achievement" data-open="research" aria-label="CARVE 已被 ICLR 2027 录用，查看论文" data-label="CARVE accepted at ICLR 2027. View research"><svg><use href="items.svg?v=sky9#cup"/></svg><span><strong data-en="Achievement unlocked!">成就达成！</strong><br>CARVE · ICLR 2027</span></button>
 </header>
 <main>
 <section class="menu">
 <h1 aria-label="Zixin Zhu"><canvas id="wordmark"></canvas><span class="splash">Robotics!</span></h1>
 <p class="bio" data-en="Zixin Zhu · Harbin Institute of Technology">朱梓昕 · 哈尔滨工业大学</p>
 <div class="options">
-<button class="stone green" data-open="about" data-en="About Me">关于我</button>
+<button class="stone" data-open="about" data-en="About Me">关于我</button>
 <button class="stone" data-open="research" data-en="Research">研究成果</button>
 <button class="stone" data-open="cv" data-en="View CV">查看简历</button>
 <div class="pair"><button class="stone" data-open="honors" data-en="Honors">荣誉奖项</button><a class="stone" href="https://github.com/Yuuka-Zixin" target="_blank" rel="noopener">GitHub</a></div>
@@ -56,7 +56,7 @@
 <button id="lang" class="stone">EN</button>
 <button id="audio" class="stone" aria-label="音效"><svg viewBox="0 0 20 20"><path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1z"/><path class="sound" d="M12 7h2v6h-2zm3-3h2v2h2v8h-2v2h-2v-2h2V6h-2z"/><path class="mute" d="M12 7h2v2h2V7h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V9h-2z"/></svg></button>
 </div>
-<div class="inventory"><div class="xp"><b>27</b></div><nav id="dock" aria-label="快捷栏"><button data-action="home"><img src="mark.svg" alt=""></button></nav></div>
+<div class="inventory"><div class="meters" aria-hidden="true"><span class="hearts"></span><span class="hunger"></span></div><div class="xp"><b>27</b></div><nav id="dock" aria-label="快捷栏"><button data-action="home"><img src="mark.svg" alt=""></button></nav></div>
 <span class="credit">© 2026 Zixin Zhu</span>
 </footer>
 <button id="leave" class="stone" data-en="Back to menu">返回菜单</button>
@@ -138,6 +138,6 @@
 <div class="controls"><button data-move="-1" data-en="Left">左移</button><button class="solid" id="grab" data-en="Grab">抓取</button><button data-move="1" data-en="Right">右移</button><button id="restart" data-en="Reset">重置</button></div>
 </div></section>
 </dialog>
-<script defer src="scenery.js"></script>
-<script defer src="island.js?v=sky4"></script>
+<script defer src="scenery.js?v=sky9"></script>
+<script defer src="island.js?v=sky9"></script>
 </body></html>

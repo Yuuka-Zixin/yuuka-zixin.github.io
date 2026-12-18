@@ -30,30 +30,29 @@ for(const [x,y] of tiles){
  if(rand()<.28)rect('rgba(255,255,255,.5)',x,y+4,4,3)
 }
 const bg=document.querySelector('#vista'),g=bg.getContext('2d')
+
 function scenery(){
- seed=863
- const W=bg.width=Math.round(innerWidth/3), H=bg.height=Math.round(innerHeight/3)
- const fill=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
- // A distant valley, with its ridges separated by bands of sky haze.
- const noise=(x,k)=>Math.cos(x*.057+k)*2+Math.sin(x*.114+k)*1.8+Math.cos(x*.029)*3
- for(let i=0;i<180;i++)fill("rgba(255,255,255,.9)",rand()*W,rand()*.75*H,1,1)
- for(const [layer,base,amp,c,side,tip] of [
- [0,.82,.29,'#9fcbea','#8cbee3','#d7eff8'],[1,.87,.22,'#83bde0','#74b2d5','#c5e5ee'],
- [2,.93,.19,'#68abcd','#589dbe','#87c1d7'],[3,1,.2,'#488da9','#367e9d','#62a4b5'],
- [4,1.09,.22,'#28748a','#205e7e','#478f9c']]){
-  for(let x=0;x<W;x+=3){
-   const u=x/W,edge=Math.abs(u-.5)*2
-   const crest=.64+.36*Math.cos(u*26+layer*4)
-   const y=Math.floor((H*(base-amp*edge*crest)+noise(x,layer)*1.4)/3)*3
-   fill(c,x,y,3,H-y);fill(tip,x,y,3,2)
-   if(rand()<.44)fill(side,x,y+2,3,rand()*20+6)
-   if(layer>=2&&rand()<.6){
-    const m=layer-1,top=y-(2+rand()*5)*m
-    fill(side,x+1,top,1,y-top+2)
-    for(let j=1;j<=3;j++)fill(rand()<.7?c:side,x+1-j*m/2,top+j*m,j*m,m+1)
-   }
+ seed=782
+ const W=bg.width=1440,H=bg.height=850
+ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
+ if(document.body.classList.contains("night"))for(let i=0;i<240;i++)rect(rand()*W,rand()*.72*H,2,2,"rgba(255,255,255,.85)")
+ const poly=(pts,c)=>{g.beginPath(); for(const [x,y] of pts)g.lineTo(x,y);g.closePath();g.fillStyle=c;g.fill()}
+ // Project thin clouds toward a common horizon, with the undersides in shade.
+ const point=(x,y,z)=>[720+840*x/z,479-840*y/z]
+ for(let z=113;z>6;z-=4){
+  if(z<16)continue
+  const offset=rand()*3
+  for(let x=-z;x<=z;x+=3){
+   if(rand()>(z>40?.17:.24))continue
+   const a=x+offset,b=a+3+3*Math.floor(3*rand()),d=z+3
+   const p=point(a,8,z),q=point(b,8,z),r=point(b,8,d),t=point(a,8,d)
+   const f=point(a,8.25,z),k=point(b,8.25,z)
+   poly([p,q,r,t],'#ccd9ed');poly([p,f,k,q],'#ffffff')
+   if(a>0)poly([p,t,point(a,8.25,d),f],'#e4ecfc')
+   if(b<0)poly([q,r,point(b,8.25,d),k],'#e4ecfc')
   }
  }
 }
-scenery();window.addEventListener('resize',scenery)
+new MutationObserver(scenery).observe(document.body,{attributes:true,attributeFilter:["class"]})
+scenery()
 })()

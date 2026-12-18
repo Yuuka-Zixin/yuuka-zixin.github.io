@@ -6,12 +6,13 @@ const tr=(zh,en)=>english?en:zh, titleCN=document.title
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),pad=n=>String(n).padStart(2,'0')
 let english=new URL(location.href).searchParams.get('lang')==='en',night=false,audio=false,active,ac
 try{night=localStorage.getItem('zixin-night')==='true'}catch{}
-const icon=id=>'<svg aria-hidden="true"><use href="items.svg#'+id+'"/></svg>'
+const icon=id=>'<svg aria-hidden="true"><use href="items.svg?v=sky9#'+id+'"/></svg>'
 $('.hearts').innerHTML=icon('heart').repeat(10)
-const entries=['home',...apps.map(a=>a.id),'view']
-;['book','gem','scroll','cup','lab','view'].forEach((id,i)=>{
+$('.hunger').innerHTML=icon('food').repeat(10)
+const entries=['home',...apps.map(a=>a.id),'view','github','time']
+;['book','gem','scroll','cup','lab','view','compass','time'].forEach((id,i)=>{
  const b=document.createElement('button')
- b.innerHTML=id==='lab'?icon(id).replace('items.svg','icons.svg'):icon(id)
+ b.innerHTML=id==='lab'?icon(id).replace('items.svg?v=sky9','icons.svg'):icon(id)
  b.dataset.action=entries[i+1];dock.append(b)
 })
 const slots=all('#dock button')
@@ -41,12 +42,14 @@ function show(id){
  w.querySelector('.body').scrollTop=0
  slots.forEach(b=>b.classList.toggle('selected',b.dataset.action===id))
 }
-function exitView(){document.body.classList.remove('scenic');slots.at(-1).focus({preventScroll:true})}
+function exitView(){document.body.classList.remove('scenic');slots[6].focus({preventScroll:true})}
 $('#leave').onclick=exitView
 slots.forEach((b,i)=>{
  if(i===0)return
  b.onclick=()=>{
-  if(i===slots.length-1){document.body.classList.add('scenic');$('#leave').focus({preventScroll:true})}
+  if(entries[i]==='github')return $('.pair a').click()
+  if(entries[i]==='time')return $('#theme').click()
+  if(i===6){document.body.classList.add('scenic');$('#leave').focus({preventScroll:true})}
   else show(entries[i])
  }
 })
@@ -87,7 +90,7 @@ function translate(){
  dock.ariaLabel=tr('快捷栏','Hotbar')
  $('#play').ariaLabel=tr('机械爪抓取方块','Robotic claw and cube')
  $('.preview img').alt=tr('朱梓昕的中文简历','Zixin Zhu’s CV in Chinese')
- const hints=[tr('重置视角','Reset view'),...apps.map(w=>tr(w.dataset.cn,w.dataset.enTitle)),tr('欣赏空岛','Island view')]
+ const hints=[tr('重置视角','Reset view'),...apps.map(w=>tr(w.dataset.cn,w.dataset.enTitle)),tr('欣赏空岛','Island view'),'GitHub',tr('昼夜切换','Day / night')]
  slots.forEach((b,i)=>b.ariaLabel=b.dataset.tip=hints[i]+' ['+(i+1)+']')
  $('#reset').title=hints[0]
  settings();setZoom(false);updateHint()
@@ -138,7 +141,7 @@ $('#restart').onclick=resetGame;$('#grab').onclick=grab
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(document.body.classList.contains('scenic')){if(e.key==='Escape'||e.key==='7')exitView();return}
- if(!panel.open&&/^[1-7]$/.test(e.key)){slots[Number(e.key)-1].click();return}
+ if(!panel.open&&/^[1-9]$/.test(e.key)){slots[Number(e.key)-1].click();return}
  if(active!==$('#lab'))return
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(pos+(e.key==='ArrowRight'?16:-16))}
  if(e.code==='Space'&&!e.target.closest('.cap,.controls')){e.preventDefault();if(!e.repeat)grab()}
