@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空岛光影 · YuukaZixin</title>
+<link rel="icon" href="grass-block.png">
+<link rel="stylesheet" href="style.css?v=dawn1">
+<link rel="stylesheet" href="atmosphere.css?v=dawn1">
+<link rel="preload" href="island-light.png?v=dawn1" as="image">
+<style>
+.preview-controls{position:fixed;bottom:max(18px,3vh);left:50%;translate:-50% 0;display:flex;gap:10px;white-space:nowrap}
+.preview-controls button{height:44px;min-width:76px}
+#compare[aria-pressed=true]{color:#fff690}
+@media(max-width:480px){.preview-controls{gap:6px}.preview-controls button{font-size:16px}}
+</style>
+</head>
+<body class="scenic">
+<canvas id="wordmark" hidden></canvas>
+<div class="sky" aria-hidden="true"><div class="sun"></div><canvas id="vista"></canvas><div class="valley"></div></div>
+<main><section class="scene" aria-label="空岛">
+<canvas id="island" data-zoom="0.91" tabindex="0" aria-label="拖动旋转，滚轮或双指缩放，点击木门开关，点击小屋查看屋内"></canvas>
+</section></main>
+<a class="stone" id="leave" href="./">返回主页</a>
+<button id="door" class="stone" aria-keyshortcuts="D" aria-pressed="false"><span>开门</span><span>关门</span></button>
+<button id="room" class="stone" aria-pressed="false"><span>查看屋内</span><span>返回空岛</span></button>
+<div class="preview-controls">
+<button class="stone" id="compare" aria-pressed="true">关闭光影</button>
+<button class="stone" id="time">夜景</button>
+<button class="stone" id="reset" data-action="home">复位</button>
+</div>
+<script>
+const compare=document.querySelector('#compare'),time=document.querySelector('#time')
+compare.onclick=()=>{
+ const flat=document.body.classList.toggle('flat')
+ compare.setAttribute('aria-pressed',String(!flat))
+ compare.textContent=flat?'开启光影':'关闭光影'
+}
+time.onclick=()=>time.textContent=document.body.classList.toggle('night')?'白天':'夜景'
+document.onkeydown=e=>{
+ if(e.key==='Escape'&&document.body.classList.contains('inside'))document.querySelector('#room').click()
+}
+</script>
+<script src="scenery.js?v=dawn1"></script>
+<script src="island-model.js?v=hinge2"></script>
+<script src="island.js?v=dawn1"></script>
+</body></html>

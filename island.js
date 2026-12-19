@@ -15,14 +15,70 @@ const texels=new Uint32Array(paint.getImageData(0,0,image.width,image.height).da
 // frames. Remaining indices reference shared, prelit surface patches.
 const offset=texels[1]&0xffffff
 let surface=2
-const faces=buildIsland((mat,w,h)=>{
+const faces=buildIsland((mat,w,h,shade)=>{
  const solid=/^[0-9a-f]{6}$/.test(mat)
  const W=solid?1:Math.max(1,Math.round(w*16)),H=solid?1:Math.max(1,Math.round(h*16))
  const start=texels[surface++]&0xffffff
  const pixels=texels.subarray(start,start+W*H)
- return {W,H,pixels}
+ return {mat,W,H,pixels,shade}
 })
 if(faces.length!==(texels[0]&0xffffff))throw Error('Island model and texture versions differ')
+// Keep the original material pixels for the comparison view and for offline
+// fallback. The light map stores sun, sky visibility and moon in RGB order.
+let shaded=false,night=false
+const lightMap=new Image()
+lightMap.src='island-light.png?v=dawn1'
+function lightSurfaces(data){
+ let index=0
+ const curve=x=>Math.round(x<207?x:255-48*Math.exp((207-x)/48))
+ const pack=(r,g,b)=>0xff000000|curve(b)<<16|curve(g)<<8|curve(r)
+ for(const f of faces){
+  const {mat,W,H,pixels,normal}=f
+  f.original=pixels
+  if(f.cutawayOnly||f.indoor){
+   index+=4*pixels.length
+   continue
+  }
+  const leaves=mat==='lime'||mat==='leaf',plant=leaves||f.twoSided||mat==='vine'
+  const glass=mat==='glass'
+  const day=f.sunlit=new Uint32Array(pixels.length),moon=f.moonlit=new Uint32Array(pixels.length)
+  for(let k=0;k<pixels.length;k++,index+=4){
+   const rgb=pixels[k]
+   if(!rgb)continue
+   const u=(k%W+.5)/W,v=(Math.floor(k/W)+.5)/H
+   const x=f.base[0]+u*f.a[0]+v*f.b[0],y=f.base[1]+u*f.a[1]+v*f.b[1],z=f.base[2]+u*f.a[2]+v*f.b[2]
+   if(mat==='eef7fa'){
+    day[k]=0xfff5faff;moon[k]=0xffb59681
+    continue
+   }
+   const sun=f.door ? .31:glass ? .52:data[index]/252
+   const sky=f.door ? .38:glass ? .67:data[index+1]/252
+   const lunar=f.door ? .04:glass ? .8:data[index+2]/252
+   // Reverse the atlas's old face brightness before relighting each texel.
+   const l=1/Math.max(.55,f.shade)
+   const r=(rgb&255)*l,g=((rgb>>>8)&255)*l,b=((rgb>>>16)&255)*l
+   const fill=.25+.52*sky
+   const green=plant||mat==='grass'&&normal[1]>0
+   const direct=sun*(green?1.23:1.25)
+   const mist=Math.max(0,Math.min(1,(-y-1)/6))
+   const warmth=(a,h,d)=>1/(.38+(x-a)**2+(y-h)**2+(z-d)**2)
+   const glow=Math.max(0,warmth(2.8,1.27,.29)+.6*warmth(3.96,1.28,-1.7)+.17*warmth(1.27,1.58,.2)-.22)
+   day[k]=pack(r*(fill*.83+direct*1.13)+6+glow*16+mist*17,
+               g*(fill*.96+direct*.89)+5+glow*6+mist*16,
+               b*(fill*1.27+direct*.59)+14+mist*28)
+   const cool=.19+.29*sky+.48*lunar
+   moon[k]=pack(r*cool*.64+4+glow*61+mist*7,
+                g*cool*.91+7+glow*27+mist*10,
+                b*cool*1.58+22+sky*14+lunar*28+glow*4+mist*20)
+  }
+ }
+}
+function applyLighting(){
+ night=document.body.classList.contains('night')
+ shaded=!!faces[0].original&&!document.body.classList.contains('flat')
+ for(const f of faces)if(f.sunlit)f.pixels=shaded&&!inside?(night?f.moonlit:f.sunlit):f.original
+}
+
 // Last two faces are invisible picking surfaces. Depth-test them after
 // drawing the island, so the roof and walls still block clicks from behind.
 const exterior=[...faces,faces.door.opening,faces.door.panel]
@@ -48,12 +104,34 @@ function swingDoor(){
  faces.door.setAngle(eased*Math.PI/2)
  if(swing!==Number(doorOpen))update()
 }
-const initial=[.53,.40,1],roomInitial=[.53,.49,1]
+const initial=[.53,.40,Number(canvas.dataset.zoom)||1],roomInitial=[.53,.49,1]
 let inside=false,hit
 let [yaw,pitch,zoom]=initial
 let W,H,frame,depth,scheduled=false
 const moving=matchMedia('(prefers-reduced-motion: no-preference)')
 let waterMap,waterPixels=[],backdrop=[],bounds
+// Reproject the island mirrored about the top of a source block. The
+// reflection only needs to cover the pool, at half the screen resolution.
+const mirrorSize=256
+const reflection=new Uint32Array(mirrorSize**2)
+const reflectionDepth=new Float32Array(mirrorSize**2)
+let mirrorX,mirrorY,mirrorScale,spread
+function reflectPool(project,scale){
+ const [x,y]=project([-.5,-.112,3.5])
+ mirrorX=x+W/2
+ mirrorY=y+H/2+.65*scale
+ mirrorScale=Math.min(.5,mirrorSize/(8*scale))
+ spread=scale*mirrorScale
+ const flip=([u,v,w])=>{
+  const [a,b,c]=project([u,-v,w])
+  return [a*mirrorScale,b*mirrorScale,c]
+ }
+ const mid=flip([-.5,.112,3.5])
+ reflection.fill(0)
+ reflectionDepth.fill(-Infinity)
+ raster(flip,mid,reflection,reflectionDepth,mirrorSize,mirrorSize,true)
+}
+
 // The opaque pass owns the bed and banks. Rasterize the sloping surface
 // separately, retaining just the nearest water layer at each visible pixel.
 function drawWater(project,scale){
@@ -97,11 +175,15 @@ function drawWater(project,scale){
    waterMap[i]=1+col+16*row+256*mode+1024*mist
   }
  }
+ if(shaded&&waterPixels.length)reflectPool(project,scale)
  paintWater(moving.matches?performance.now():0)
 }
 // Preserve the water sprite's 180/255 alpha against the sky. Over a
 // submerged block, attenuate its warm tones before blending the surface.
 function paintWater(now){
+ const fresnel=.28+.54*(1-Math.sin(pitch))**3
+ const shine=(.24+.76*Math.max(0,Math.cos(yaw-.22))**7)*Math.cos(pitch)
+ const phase=now*.001
  const still=offset+(Math.floor(now/100)%32)*256
  const flow=offset+8192+(Math.floor(now/50)%32)*256
  const color=new Uint32Array(frame.data.buffer)
@@ -115,6 +197,38 @@ function paintWater(now){
   const red=(src&255)*light*a+(dst&255)*(1-.58*coverage)*(1-a)
   const green=((src>>8)&255)*light*a+((dst>>8)&255)*(1-.33*coverage)*(1-a)
   const blue=((src>>16)&255)*light*a+((dst>>16)&255)*(1-a)
+  if(shaded){
+   const x=i%W,y=(i-x)/W
+   const base=(src>>>16&255)/255
+   if(mode<2){
+    // Distort the reflected geometry with two crossing wave trains.
+    const u=(x-mirrorX)*mirrorScale,v=(y-mirrorY)*mirrorScale
+    const ripple=Math.sin(.51*v+.11*u+phase*1.8)+.6*Math.sin(.29*v-.18*u-phase*1.4)
+    const ry=128+Math.floor(v+spread*(.064*ripple+.17*(base-.8)))
+    const rx=128+Math.floor(u+.035*spread*ripple)
+    const env=reflection[ry*mirrorSize+rx]||0
+    const glint=Math.max(0,(ripple-1.21)*1.4+(base-.8)*1.6)*shine
+    const f=Math.min(.91,fresnel+.06*ripple)
+    const sr=env?env&255:night?82:237
+    const sg=env?(env>>8)&255:night?140:214
+    const sb=env?(env>>16)&255:night?205:185
+    const d=night ? .52:1
+    const rr=(sr*f+(1-f)*(red*.45+6)*d)+glint*(night?96:215)
+    const gg=(sg*f+(1-f)*(green*.94+27)*d)+glint*(night?139:187)
+    const bb=(sb*f+(1-f)*(blue*.76+21)*d)+glint*(night?198:139)
+    color[i]=0xff000000|Math.min(255,bb)<<16|Math.min(255,gg)<<8|Math.min(255,rr)
+   }else{
+    const line=(code&15)
+    const streak=Math.max(0,base-.74)*2.3+Math.max(0,.085*Math.sin(1.7*line))
+    const side=mode===3 ? .68:1
+    const d=(night ? .59:1)*side
+    const rr=(red*.38+streak*109+8)*d
+    const gg=(green*1.04+streak*118+12)*d
+    const bb=(blue*.88+streak*98+18)*(night ? .79:1)*side
+    color[i]=((dst?255:193*coverage)<<24)|Math.min(255,bb)<<16|Math.min(255,gg)<<8|Math.min(255,rr)
+   }
+   continue
+  }
   color[i]=((dst?255:180*coverage)<<24)|(blue<<16)|(green<<8)|red
  }
 }
@@ -167,6 +281,10 @@ function lightInterior(project,scale,center){
    }
   }
   if(lit>scale*scale*.02)glows.push({x,y,r:scale*.95,window:true})
+  if(shaded&&night&&swing&&point[0]===1.25&&lit>scale*scale*.08){
+   const [a,b]=screen([1.25,.09,.58])
+   glows.push({x:a,y:b,r:scale*.89,window:true,spill:swing*.78})
+  }
  }
 }
 function firelight(time){
@@ -174,12 +292,12 @@ function firelight(time){
  const night=document.body.classList.contains('night')
  ctx.save()
  ctx.globalCompositeOperation='lighter'
- for(const [j,{x,y,r,window,flame}] of glows.entries()){
+ for(const [j,{x,y,r,window,flame,spill=1}] of glows.entries()){
   const t=time*.007+j*2.34
   const strength=.92+.06*Math.sin(t)+.04*Math.sin(t*2.8)
   const size=r*strength
   const halo=ctx.createRadialGradient(x,y,0,x,y,size)
-  const a=(window?(night ? .43 : .135):flame ? .66 : .43)*strength
+  const a=(window?(night ? .48 : .135):flame ? .66 : .43)*strength*spill
   halo.addColorStop(0,'rgba(255,160,42,'+a+')')
   halo.addColorStop(.45,'rgba(255,101,12,'+a*.32+')')
   halo.addColorStop(1,'rgba(255,93,0,0)')
@@ -213,29 +331,10 @@ function animate(){
  firelight(performance.now())
 }
 
-function render(){
- scheduled=false
- const ratio=Math.min(2,devicePixelRatio,1280/Math.max(canvas.clientWidth,canvas.clientHeight))
- const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio)
- if(!w||!h)return
- if(w!==W||h!==H){
-  canvas.width=W=w;canvas.height=H=h
-  frame=ctx.createImageData(W,H)
-  depth=new Float32Array(W*H)
-  waterMap=new Uint16Array(W*H)
-  hit=new Uint8Array(W*H)
- }
- hit.fill(0)
- depth.fill(-Infinity)
- const color=new Uint32Array(frame.data.buffer)
- color.fill(0)
- const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch)
- const scale=(inside?Math.min(W/6.65,H/6.25):Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6))*zoom
- const project=([x,y,z])=>[(c*x-s*z)*scale,((s*x+c*z)*b-y*a)*scale,(s*x+c*z)*a+y*b]
- const center=inside?project([2.1,1.08,-1.6]):[0,-.65*scale]
- if(swing!==Number(doorOpen))swingDoor()
- for(const f of inside?faces:exterior){
+function raster(project,center,color,depth,W,H,mirror){
+ for(const f of inside||mirror?faces:exterior){
   if(inside ? !f.room : f.cutawayOnly)continue
+  if(mirror&&(f.base[1]+f.b[1]<-.111||f.indoor))continue
   if(!f.twoSided&&project(f.normal)[2]<.001)continue
   let [x0,y0,z0]=project(f.base)
   x0+=W/2-center[0];y0+=H/2-center[1]
@@ -261,14 +360,107 @@ function render(){
     if(z>depth[i]){
      const pixel=f.pixels[(v*f.H|0)*f.W+(u*f.W|0)]
      if(!pixel)continue
-     depth[i]=z;color[i]=pixel;hit[i]=f.door?4:f.indoor?2:f.cabin?1:0
+     depth[i]=z;color[i]=pixel
+     if(!mirror)hit[i]=f.door?4:f.indoor?2:f.cabin?1:0
     }
    }
   }
  }
+}
+// Sample a small copy of the visible scene only after the camera or lighting
+// changes. Trace short screen-space shafts back towards the projected sun.
+const aura=document.createElement('canvas'),air=aura.getContext('2d')
+aura.className='aura'
+aura.setAttribute('aria-hidden','true')
+canvas.after(aura)
+const floating=canvas.getAnimations()[0],haloFloat=aura.getAnimations()[0]
+if(floating&&haloFloat&&floating.startTime!==null)haloFloat.startTime=floating.startTime
+const sunElement=document.querySelector('.sun')
+function scatter(color){
+ aura.hidden=!shaded
+ if(!shaded)return
+ const width=Math.ceil(W/8),height=Math.ceil(H/8)
+ if(aura.width!==width||aura.height!==height){
+  aura.width=width;aura.height=height
+ }
+ if(aura.style.height!==canvas.clientHeight+'px')aura.style.height=canvas.clientHeight+'px'
+ const sun=sunElement.getBoundingClientRect(),rect=canvas.getBoundingClientRect()
+ const sx=(sun.x+sun.width*.5-rect.left)*width/rect.width
+ const sy=(sun.y+sun.height*.5-rect.top)*height/rect.height
+ const frame=air.createImageData(width,height),out=frame.data
+ const visible=new Float32Array(width*height)
+ const stride=Math.max(width,height)
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*width+x
+  let r=0,g=0,b=0,opacity=0
+  for(let j=0;j<8;j+=3)for(let k=0;k<8;k+=3){
+   if(x*8+k>=W||y*8+j>=H)continue
+   const pixel=color[(y*8+j)*W+x*8+k]
+   if(!pixel)continue
+   opacity+=1/9
+   const R=pixel&255,G=pixel>>8&255,B=pixel>>16&255
+   const intensity=Math.max(0,Math.max(.64*R+.36*G,.72*G+.28*R)-(inside?135:157))/98
+   r+=R*intensity;g+=G*intensity;b+=B*intensity
+  }
+  visible[i]=1-opacity
+  out[i*4]=r*.05;out[i*4+1]=g*.046;out[i*4+2]=b*.038
+ }
+ const rays=!inside&&!night
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*width+x,k=i*4
+  let r=out[k],g=out[k+1],b=out[k+2]
+  if(rays){
+   const dx=sx-x,dy=sy-y,d=(dx*dx+dy*dy)/(stride*stride)
+   let a=0
+   // Fade the beam near the canvas boundary to keep its edges invisible.
+   const edge=Math.min(1,Math.min(x,y,width-1-x,height-1-y)/(stride*.06))
+   for(let j=1;j<=20;j++){
+    const u=Math.round(x+dx*j*.042),v=Math.round(y+dy*j*.042)
+    a+=u<0||v<0||u>=width||v>=height?1:visible[u+v*width]
+   }
+   const through=a*.05
+   const beam=edge*through*through*through*(.86-.65*visible[i])*88/(1+10*d)
+   r+=beam;g+=beam*.67;b+=beam*.26
+  }
+  const alpha=Math.max(r,g,b)
+  if(!alpha)continue
+  out[k]=255*r/alpha;out[k+1]=255*g/alpha;out[k+2]=255*b/alpha;out[k+3]=alpha
+ }
+ air.putImageData(frame,0,0)
+ // Keep the blur on this small surface, not the full viewport.
+ air.filter=inside?'blur(2px)':'blur(1px)'
+ air.globalCompositeOperation='copy'
+ air.drawImage(aura,0,0)
+ air.globalCompositeOperation='source-over'
+ air.filter='none'
+}
+
+function render(){
+ scheduled=false
+ const ratio=Math.min(2,devicePixelRatio,1280/Math.max(canvas.clientWidth,canvas.clientHeight))
+ const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio)
+ if(!w||!h)return
+ if(w!==W||h!==H){
+  canvas.width=W=w;canvas.height=H=h
+  frame=ctx.createImageData(W,H)
+  depth=new Float32Array(W*H)
+  waterMap=new Uint16Array(W*H)
+  hit=new Uint8Array(W*H)
+ }
+ hit.fill(0)
+ depth.fill(-Infinity)
+ const color=new Uint32Array(frame.data.buffer)
+ color.fill(0)
+ const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch)
+ const scale=(inside?Math.min(W/6.65,H/6.25):Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6))*zoom
+ const project=([x,y,z])=>[(c*x-s*z)*scale,((s*x+c*z)*b-y*a)*scale,(s*x+c*z)*a+y*b]
+ const center=inside?project([2.1,1.08,-1.6]):[0,-.65*scale]
+ if(swing!==Number(doorOpen))swingDoor()
+ raster(project,center,color,depth,W,H,false)
  if(!inside)drawWater(project,scale)
  else waterPixels.length=0
  lightInterior(project,scale,center)
+ scatter(color)
  ctx.putImageData(frame,0,0)
  firelight(moving.matches?performance.now():0)
 }
@@ -296,6 +488,7 @@ function viewCabin(open){
 }
 roomButton.onclick=()=>viewCabin(!inside)
 new MutationObserver(()=>{
+ applyLighting()
  if(!document.body.classList.contains('scenic')&&inside)viewCabin(false)
  update()
 }).observe(document.body,{attributes:true,attributeFilter:['class']})
@@ -365,4 +558,12 @@ document.querySelector('[data-action="home"]').onclick=reset
 new ResizeObserver(update).observe(canvas)
 render()
 setInterval(animate,50)
+try{
+ await lightMap.decode()
+ atlas.width=lightMap.width;atlas.height=lightMap.height
+ paint.drawImage(lightMap,0,0)
+ lightSurfaces(paint.getImageData(0,0,atlas.width,atlas.height).data)
+ applyLighting()
+ update()
+}catch(error){console.warn('Using base island lighting',error)}
 })()
