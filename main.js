@@ -5,7 +5,15 @@ const labels=new Map(all('[data-label]').map(e=>[e,e.ariaLabel]))
 const tr=(zh,en)=>english?en:zh, titleCN=document.title
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),pad=n=>String(n).padStart(2,'0')
 let english=new URL(location.href).searchParams.get('lang')==='en',night=false,audio=false,active,ac
-try{night=localStorage.getItem('zixin-night')==='true'}catch{}
+const syncTime=$('#sync-time')
+function localNight(){
+ const hour=new Date().getHours()
+ return hour<6||hour>=18
+}
+let savedTime=null
+try{savedTime=localStorage.getItem('zixin-night')}catch{}
+syncTime.checked=savedTime===null
+night=syncTime.checked?localNight():savedTime==='true'
 const icon=id=>'<svg aria-hidden="true"><use href="items.svg?v=sky9#'+id+'"/></svg>'
 $('.hearts').innerHTML=icon('heart').repeat(10)
 $('.hunger').innerHTML=icon('food').repeat(10)
@@ -81,7 +89,24 @@ function settings(){
  $('#audio').title=$('#audio').ariaLabel=audio?tr('关闭音效','Mute sounds'):tr('开启音效','Enable sounds')
  $('#audio').setAttribute('aria-pressed',String(audio))
 }
-$('#theme').onclick=()=>{night=!night;settings();try{localStorage.setItem('zixin-night',night)}catch{}}
+function followTime(){
+ if(syncTime.checked&&!document.hidden&&night!==localNight()){night=localNight();settings()}
+}
+syncTime.onchange=()=>{
+ followTime()
+ try{
+  if(syncTime.checked)localStorage.removeItem('zixin-night')
+  else localStorage.setItem('zixin-night',night)
+ }catch{}
+}
+setInterval(followTime,60000)
+document.addEventListener('visibilitychange',followTime)
+$('#theme').onclick=()=>{
+ night=!night
+ syncTime.checked=false
+ syncTime.onchange()
+ settings()
+}
 $('#audio').onclick=()=>{audio=!audio;settings()}
 document.addEventListener('click',e=>{if(e.target.closest('button,a'))sound()})
 function translate(){

@@ -39,6 +39,7 @@ function shadeFace(f,data,index){
  const leaves=mat==='lime'||mat==='leaf',plant=leaves||f.twoSided||mat==='vine'
  const {base,a,b:axis,door}=f
  const [x0,y0,z0]=base,[ux,uy,uz]=a,[vx,vy,vz]=axis
+ f.exposed=normal[1]>.99&&(leaves||mat==='red'||mat==='grass'||mat==='slate'&&y0>4)
  const glass=mat==='glass'
  const day=f.sunlit=new Uint32Array(pixels.length),moon=f.moonlit=new Uint32Array(pixels.length)
  // Undo the original face brightness before applying the new light.
@@ -93,7 +94,20 @@ async function lightSurfaces(data){
 function applyLighting(){
  night=document.body.classList.contains('night')
  shaded=lightReady&&!document.body.classList.contains('flat')
- for(const f of faces)if(f.sunlit)f.pixels=shaded&&!inside?(night?f.moonlit:f.sunlit):f.original
+ const frost=(!gpu||!moving.matches)&&document.documentElement.dataset.weather==='snow'
+ for(const f of faces)if(f.sunlit){
+  const source=night?f.moonlit:f.sunlit
+  f.pixels=shaded&&!inside?source:f.original
+  // Software rendering reuses the snow caps instead of recoloring each frame.
+  if(frost&&shaded&&!inside&&f.exposed){
+   const key=night?'snowMoon':'snowDay'
+   f.pixels=f[key]??=source.map(rgb=>{
+    if(!rgb)return 0
+    const k=.72+((rgb>>>8)&255)*.0012
+    return night?pack(116*k,158*k,214*k):pack(220*k,239*k,255*k)
+   })
+  }
+ }
 }
 
 // Last two faces are invisible picking surfaces. Depth-test them after
@@ -111,6 +125,7 @@ function useSoftware(error){
  canvas.style.opacity=''
  gpu=null
  accelerated=false
+ applyLighting()
  update()
 }
 const doorButton=document.querySelector('#door')
@@ -446,7 +461,7 @@ function scatter(color){
   visible[i]=1-opacity
   out[i*4]=r*.05;out[i*4+1]=g*.046;out[i*4+2]=b*.038
  }
- const rays=!inside&&!night
+ const rays=!inside&&!night&&!['rain','storm','snow'].includes(document.documentElement.dataset.weather)
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const i=y*width+x,k=i*4
   let r=out[k],g=out[k+1],b=out[k+2]
@@ -561,6 +576,14 @@ function render(){
  const scale=(inside?Math.min(W/6.65,H/6.25):Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6))*zoom
  const project=([x,y,z])=>[(c*x-s*z)*scale,((s*x+c*z)*b-y*a)*scale,(s*x+c*z)*a+y*b]
  const center=inside?project([2.1,1.08,-1.6]):[0,-.65*scale]
+ if(!inside&&window.islandWeather){
+  const r=canvas.parentElement.getBoundingClientRect()
+  const screen=point=>{
+   const [x,y]=project(point)
+   return [(r.left+r.width/2+x/ratio)/innerWidth,(r.top+r.height/2+(y-center[1])/ratio)/innerHeight]
+  }
+  window.islandWeather.camera(screen([-3.5,4.6,-.5]),screen([-.5,0,3.5]),scale/ratio/innerWidth)
+ }
  if(swing!==Number(doorOpen))swingDoor()
  if(accelerated){
   aura.hidden=true
@@ -731,7 +754,9 @@ new ResizeObserver(()=>{
  if(canvas.clientWidth!==lastWidth||canvas.clientHeight!==lastHeight)update()
 }).observe(canvas)
 render()
-moving.addEventListener('change',update)
+function refreshLighting(){applyLighting();update()}
+moving.addEventListener('change',refreshLighting)
+window.addEventListener('weatherchange',refreshLighting)
 // Keep idle updates aligned to refresh boundaries. Input owns the next
 // frame whenever it arrives. Hidden pages and reduced motion need no loop.
 let animationId=0,lastPaint=0

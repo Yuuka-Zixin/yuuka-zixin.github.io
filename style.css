@@ -1,4 +1,4 @@
-@font-face{font-family:Pixel;src:url(ui.woff2?v=papers2) format("woff2");font-display:swap}
+@font-face{font-family:Pixel;src:url(ui.woff2?v=cloud2) format("woff2");font-display:swap}
 @font-face{font-family:Title;src:url(pixel.ttf) format("truetype");font-display:swap}
 *{box-sizing:border-box}
 :root{--ink:#1c2025;--txt:2px 2px 0 #283751;--ui:Pixel,monospace;--edge:clamp(18px,2.5vw,48px)}

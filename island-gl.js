@@ -54,6 +54,8 @@ function createIslandGPU(opaque,doors,water,frames){
   gl_Position=hide?vec4(2.,2.,2.,1.):project(base+a*uv.x+b*uv.y);
  }`,`
  uniform sampler2D atlas;
+ uniform float clouds;
+ uniform bool snow,night;
  in vec2 uv;
  flat in ivec4 info;
  out vec4 result;
@@ -62,17 +64,29 @@ function createIslandGPU(opaque,doors,water,frames){
   int id=info.z+xy.x+xy.y*info.x;
   vec4 col=texelFetch(atlas,ivec2(id&1023,id>>10),0);
   if(col.a<.5)discard;
-  result=vec4(col.rgb,info.w==1?.5:1.);
+  // The alpha channel also identifies the lit workshop and moving foliage.
+  bool foliage=(info.w&2)!=0;
+  if(info.w!=1&&clouds>0.){
+   vec3 tint=night?vec3(.78,.88,1.04):vec3(.6,.76,.98);
+   col.rgb=mix(col.rgb,col.rgb*tint+vec3(.009,.021,.05),clouds);
+   if(snow&&(info.w&4)!=0){
+    float value=dot(col.rgb,vec3(.28,.58,.14));
+    vec3 ice=night?vec3(.46,.62,.84):vec3(.85,.93,1.);
+    col.rgb=mix(col.rgb,ice*(.75+value*.36),.88);
+   }
+  }
+  result=vec4(col.rgb,info.w==1?.5:foliage?.75:1.);
  }`)
  const liquid=program(projection+`
  layout(location=0) in vec3 pt;
  layout(location=1) in vec2 tex;
  layout(location=2) in vec3 normal;
  layout(location=3) in float kind;
- out vec2 uv;
+ out vec2 uv,surfaceXZ;
  flat out int mode;
  void main(){
   mode=int(kind);
+  surfaceXZ=pt.xz;
   uv=tex;
   gl_Position=(basis*normal).z<.0001?vec4(2.,2.,2.,1.):project(pt);
  }`,`
@@ -80,7 +94,8 @@ function createIslandGPU(opaque,doors,water,frames){
  uniform vec2 pool;
  uniform float spread,ratio,clock,fresnel,shine;
  uniform bool night;
- in vec2 uv;
+ uniform float rain,clouds;
+ in vec2 uv,surfaceXZ;
  flat in int mode;
  out vec4 result;
  void main(){
@@ -94,13 +109,26 @@ function createIslandGPU(opaque,doors,water,frames){
   if(mode<2){
    vec2 pos=(gl_FragCoord.xy-pool)*vec2(ratio,-ratio);
    float wave=sin(.51*pos.y+.11*pos.x+clock*1.8)+.6*sin(.29*pos.y-.18*pos.x-clock*1.4);
+   // A ripple expands from one random point per world-space cell. Keep
+   // each ring within its cell so reflections stay continuous across tiles.
+   float ring=0.;
+   if(rain>0.){
+    vec2 p=surfaceXZ*1.32;
+    float seed=fract(sin(dot(floor(p),vec2(17.31,43.19)))*1468.23);
+    float t=fract(clock*(1.2+seed*.8)+seed*9.);
+    vec2 center=.35+.3*fract(vec2(19.51,8.17)*seed);
+    float r=length(fract(p)-center)-t*.35;
+    ring=rain*(1.-t)*(1.-smoothstep(.006,.048,abs(r)));
+    wave+=sign(r)*ring*1.8;
+   }
    vec2 delta=vec2(.035*wave,.064*wave+.17*(src.b-.8));
    vec4 env=texture(mirror,.5+(pos+spread*delta)*vec2(1.,-1.)/256.);
    vec3 sky=night?vec3(82.,140.,205.):vec3(237.,214.,185.);
+   sky=mix(sky,night?vec3(72.,101.,161.):vec3(155.,186.,215.),clouds);
    float glint=max(0.,(wave-1.21)*1.4+(src.b-.8)*1.6)*shine;
    vec3 bed=(col*vec3(.45,.94,.76)+vec3(6.,27.,21.)/255.)*(night?.52:1.);
    col=mix(bed,env.a>0.?env.rgb:sky/255.,min(.91,fresnel+.06*wave));
-   col+=glint*(night?vec3(96.,139.,198.):vec3(215.,187.,139.))/255.;
+   col+=ring*vec3(.38,.51,.56)+glint*(night?vec3(96.,139.,198.):vec3(215.,187.,139.))/255.;
    result=vec4(col,1.);
   }else{
    float streak=max(0.,src.b-.74)*2.3+max(0.,.085*sin(1.7*float(xy.x)));
@@ -159,12 +187,17 @@ function createIslandGPU(opaque,doors,water,frames){
  }`)
  const composite=program(quad,`
  uniform sampler2D scene,water,aura;
- uniform float fire;
+ uniform float fire,wind,phase;
  uniform bool night;
  in vec2 uv;
  out vec4 result;
  void main(){
   vec4 c=texture(scene,uv),w=texture(water,uv);
+  if(c.a>.68&&c.a<.82&&wind>0.){
+   float gust=sin(phase+uv.y*15.)+.43*sin(phase*2.6+uv.x*23.+uv.y*21.);
+   vec4 leaf=texture(scene,uv+vec2(wind*gust,.25*wind*gust)/vec2(textureSize(scene,0)));
+   if(leaf.a>.68&&leaf.a<.82)c=leaf;
+  }
   if(c.a>.4&&c.a<.6)c.rgb+=vec3(.28,.145,.025)*(night?1.:.62)*fire;
   if(c.a>0.)c.a=1.;
   if(w.a>0.)c=w;
@@ -198,7 +231,9 @@ function createIslandGPU(opaque,doors,water,frames){
  let count=0
  list.forEach((f,i)=>{
   pose(i)
-  attrs.set([f.W,f.H,count,f.indoor?1:0],i*16+12)
+  const foliage=f.mat==='leaf'||f.mat==='lime'
+  const flags=f.indoor?1:(foliage?2:0)|(f.exposed?4:0)
+  attrs.set([f.W,f.H,count,flags],i*16+12)
   count+=f.W*f.H
  })
  const mesh=geometry(attrs,[3,3,3,3,4],true)
@@ -267,10 +302,13 @@ function createIslandGPU(opaque,doors,water,frames){
  }
  gl.depthFunc(gl.LEQUAL)
  const drawQuad=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
- let ratio,pool,scale,night,view,yaw,pitch
+ let ratio,pool,scale,night,view,yaw,pitch,weather,clouds,rain
  function prepare(w,h,zoomScale,angle,elevation,isNight,sunX,sunY){
   resize(w,h)
   scale=zoomScale;night=isNight;yaw=angle;pitch=elevation
+  weather=document.documentElement.dataset.weather
+  clouds=weather==='storm'?1:weather==='rain' ? .72:weather==='snow' ? .58:0
+  rain=weather==='storm'?1:weather==='rain' ? .65:0
   const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch)
   ratio=Math.min(.5,32/scale)
   const basis=(k,sign)=>[c*k,s*b*k,s*a,0,-a*k*sign,b*sign,-s*k,c*b*k,c*a]
@@ -289,12 +327,15 @@ function createIslandGPU(opaque,doors,water,frames){
    gl.uniform2f(blocks.size,dest.w,dest.h)
    gl.uniform2f(blocks.origin,flip?centerX*ratio:0,flip?centerY*ratio:-.65*scale)
    gl.uniform1i(blocks.mirror,flip)
+   gl.uniform1f(blocks.clouds,clouds)
+   gl.uniform1i(blocks.snow,weather==='snow')
+   gl.uniform1i(blocks.night,night)
    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,list.length)
   }
   begin(glow,halo)
   bind(glow.scene,scene.tex,0)
   gl.uniform2f(glow.sun,sunX,1-sunY)
-  gl.uniform1i(glow.night,night)
+  gl.uniform1i(glow.night,night||clouds>0)
   gl.uniform1f(glow.radius,scale*.11)
   drawQuad()
  }
@@ -311,11 +352,15 @@ function createIslandGPU(opaque,doors,water,frames){
   gl.uniform1f(liquid.clock,time*.001)
   gl.uniform1i(liquid.night,night)
   gl.uniform1f(liquid.fresnel,.28+.54*(1-Math.sin(pitch))**3)
-  gl.uniform1f(liquid.shine,(.24+.76*Math.max(0,Math.cos(yaw-.22))**7)*Math.cos(pitch))
+  gl.uniform1f(liquid.rain,rain)
+  gl.uniform1f(liquid.clouds,clouds)
+  gl.uniform1f(liquid.shine,(1.-clouds*.95)*(.24+.76*Math.max(0,Math.cos(yaw-.22))**7)*Math.cos(pitch))
   gl.drawArrays(gl.TRIANGLES,0,water.length*3)
   begin(composite,null)
   gl.uniform1f(composite.fire,.96+.055*Math.sin(time*.007)+.04*Math.sin(time*.0196))
   gl.uniform1i(composite.night,night)
+  gl.uniform1f(composite.wind,weather&&weather!=='off'?scale*(.025+.032*rain):0)
+  gl.uniform1f(composite.phase,time*.0017)
   bind(composite.scene,scene.tex,0);bind(composite.water,wet.tex,1);bind(composite.aura,halo.tex,2)
   drawQuad()
  }
