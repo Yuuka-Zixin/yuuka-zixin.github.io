@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
-const apps=all('.win'),panel=$('dialog'),dock=$('#dock')
+const apps=all('.win'),panel=$('#panel'),dock=$('#dock')
 const cn=new Map(all('[data-en]').map(e=>[e,e.textContent]))
 const labels=new Map(all('[data-label]').map(e=>[e,e.ariaLabel]))
 const tr=(zh,en)=>english?en:zh, titleCN=document.title
@@ -34,11 +34,15 @@ function show(id){
  const w=apps.find(el=>el.id===id)
  if(!w)return
  for(const el of apps)el.hidden=el!==w
+ if(id==='research')all('.papers article:not([hidden]) img[data-src]').forEach(img=>{
+   img.src=img.dataset.src
+   delete img.dataset.src
+ })
  active=w
  $('#heading').textContent=tr(w.dataset.cn,w.dataset.enTitle)
  panel.dataset.section=id;panel.setAttribute('aria-labelledby','heading')
  if(!panel.open)panel.showModal()
- $('.close').focus({preventScroll:true})
+ $('#panel .close').focus({preventScroll:true})
  w.querySelector('.body').scrollTop=0
  slots.forEach(b=>b.classList.toggle('selected',b.dataset.action===id))
 }
@@ -53,7 +57,7 @@ slots.forEach((b,i)=>{
   else show(entries[i])
  }
 })
-$('.close').onclick=()=>panel.close()
+$('#panel .close').onclick=()=>panel.close()
 panel.onclick=e=>{
  if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}}
 panel.onclose=()=>{
@@ -176,8 +180,38 @@ document.addEventListener('keydown',e=>{
    more.hidden=false
    show('research')
  })
- more.onclick=()=>{resetSelection();papers.scrollTop=0;$('.close').focus()}
+ more.onclick=()=>{resetSelection();show('research')}
  panel.addEventListener('close',resetSelection)
+})()
+
+// Keep the selected paper and its scroll position behind the enlarged figure.
+;(()=>{
+ const viewer=$('#figure-view'),pane=$('.figure-pane'),img=$('.figure-pane img')
+ const zoom=$('#figure-zoom')
+ function setScale(large){
+   pane.classList.toggle('large',large)
+   zoom.textContent=large?tr('适应宽度','Fit'):tr('放大','Zoom')
+   pane.scrollTo(0,0)
+ }
+ all('a.art').forEach(link=>link.onclick=e=>{
+   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
+   e.preventDefault()
+   const figure=link.querySelector('img')
+   const name=tr(figure.alt,figure.dataset.alt)
+   $('#figure-name').textContent=name
+   img.alt=name
+   img.src=link.href
+   viewer.showModal()
+   setScale(false)
+ })
+ zoom.onclick=()=>setScale(!pane.classList.contains('large'))
+ img.onclick=()=>zoom.click()
+ $('#figure-close').onclick=()=>viewer.close()
+ viewer.onclick=e=>{
+   if(e.target!==viewer)return
+   const r=viewer.getBoundingClientRect()
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close()
+ }
 })()
 
 function byHash(){const id=location.hash.slice(1);if(id)show(({home:'about',carve:'research'})[id]||id)}

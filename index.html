@@ -9,12 +9,12 @@
 <meta property="og:description" content="哈尔滨工业大学 · 机器人学习与软体机器人 · CARVE, ICLR 2027">
 <link rel="icon" href="grass-block.png">
 <link rel="preload" as="image" href="island-surface.png?v=hinge2">
-<link rel="preload" as="font" href="ui.woff2?v=highlights1" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=highlights1">
+<link rel="preload" as="font" href="ui.woff2?v=papers2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=papers2">
 <link rel="stylesheet" href="atmosphere.css?v=flow7">
-<link rel="stylesheet" href="highlights.css?v=1">
+<link rel="stylesheet" href="highlights.css?v=2">
 <link rel="preload" href="island-light.png?v=dawn1" as="image">
-<script defer src="main.js?v=highlights1"></script>
+<script defer src="main.js?v=papers2"></script>
 <link rel="canonical" href="https://yuuka-zixin.github.io/">
 <meta property="og:url" content="https://yuuka-zixin.github.io/">
 <meta property="og:image" content="https://yuuka-zixin.github.io/sky-island.jpg">
@@ -58,7 +58,7 @@
 <div class="shelf-title">
 <svg class="pix" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#9c571a" d="M7 1h2v2h2v2h5v3h-2v2h-2v5H9v-2H7v2H4v-5H2V8H0V5h5V3h2z"/><path fill="#ffcc3f" d="M7 1h2v2h2v2h5v2h-2v2h-3v2h1v3H9v-2H7v2H4v-3h1V9H2V7H0V5h5V3h2z"/><path fill="#fff6a2" d="M7 2h2v4H7v2H3V6h3V4h1z"/></svg>
 <h2 id="featured-title" data-en="Selected highlights">代表成果</h2>
-<span class="rule"></span><span class="count">03</span>
+<span class="rule"></span><button class="paper-list" data-open="research"><span data-en="All papers (4)">全部论文 (4)</span><span class="arrow"></span></button>
 </div>
 <button class="entry" data-feature="carve">
 <span class="slot"><svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#gem"/></svg></span>
@@ -68,6 +68,10 @@
 <span class="slot"><svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#book"/></svg></span>
 <span class="details"><span class="name" data-en="Embodied AI for soft robots">软体机器人的具身智能</span><span class="note"><b>Engineered Science</b><span data-en="2026 · Survey">2026 · 综述</span></span></span><span class="arrow"></span>
 </button>
+<div class="submissions">
+<button class="entry" data-feature="ral"><b>IEEE RA-L</b><span data-en="Submitted">在投</span><span class="arrow"></span></button>
+<button class="entry" data-feature="tase"><b>IEEE T-ASE</b><span data-en="Submitted">在投</span><span class="arrow"></span></button>
+</div>
 <button class="entry" data-feature="cup">
 <span class="slot"><svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#cup"/></svg></span>
 <span class="details"><span class="name" data-en="Challenge Cup">挑战杯 · 全国二等奖</span><span class="note"><b>2025</b><span data-en="National second prize">大学生课外学术科技作品竞赛</span></span></span><span class="arrow"></span>
@@ -125,7 +129,10 @@
 <section class="win" id="research" data-cn="研究成果" data-en-title="Research" hidden>
 <div class="body papers">
 <article id="carve">
-<div class="art"><img src="carve.svg" width="320" height="194" alt=""></div>
+<a class="art" href="figures/carve-method.jpg" aria-haspopup="dialog" aria-label="放大查看 CARVE 方法图" data-label="Enlarge figure — CARVE method">
+<img data-src="figures/carve-preview.webp" width="1080" height="600" alt="CARVE 方法图" data-alt="CARVE method" loading="lazy" decoding="async">
+<span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M6 10h8M10 6v8"/></svg><span data-en="Fig. 1 · Enlarge">图 1 · 点击放大</span></span>
+</a>
 <div class="work">
 <div class="meta"><b>ICLR 2027</b><span data-en="Accepted · First author">已录用 · 第一作者</span></div>
 <h3 lang="en">CARVE: Learning Latent Actions under Cross-View Visual Heterogeneity</h3>
@@ -134,7 +141,10 @@
 <p id="carve-more" class="more" hidden data-en="I developed the method, implemented the model and training pipeline, and ran comparisons and ablations on video prediction, action representation, behavior cloning and visual planning.">我提出了全局与视角私有动作分解方法，完成模型和训练代码，并在视频预测、动作表征、行为克隆与视觉规划四类任务上开展对比和消融实验。</p>
 </div></article>
 <article id="review">
-<div class="art"><img src="soft.svg" width="320" height="194" alt=""></div>
+<a class="art" href="figures/soft-robotics-survey.jpg" aria-haspopup="dialog" aria-label="放大查看软体机器人具身智能概览" data-label="Enlarge figure — Embodied AI for soft robots">
+<img data-src="figures/soft-robotics-survey.jpg" width="857" height="854" alt="软体机器人具身智能概览" data-alt="Embodied AI for soft robots" loading="lazy" decoding="async">
+<span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M6 10h8M10 6v8"/></svg><span data-en="Fig. 1 · Enlarge">图 1 · 点击放大</span></span>
+</a>
 <div class="work">
 <div class="meta"><b>Engineered Science</b><span data-en="2026 · Review">2026 · 综述</span></div>
 <h3 lang="en">Embodied Intelligence Technology for Next-Generation Soft Robots: A Survey</h3>
@@ -143,7 +153,25 @@
 <div class="links"><a href="https://www.espublisher.com/journals/articledetails/2073" target="_blank" rel="noopener"><svg><use href="#link"/></svg><span data-en="Journal article">期刊原文</span></a><button class="expand" aria-expanded="false" aria-controls="review-more" data-en="My contribution">我的工作</button></div>
 <p id="review-more" class="more" hidden data-en="I surveyed the literature, organized the approaches across the four research areas and contributed to the figures.">我参与文献调研，梳理四类技术路线，并参与设计和绘制综述图示。</p>
 </div></article>
-<button class="stone show-all" hidden data-en="All papers">全部论文</button>
+<article class="submitted" id="ral">
+<div class="work">
+<div class="meta"><b>IEEE RA-L</b><span data-en="Submitted · First author">在投 · 第一作者</span></div>
+<h3 lang="en">Evolutionary Structural Optimization of Modular Soft Robots with Programmed Stiffness Distributions</h3>
+<div class="authors" lang="en">IEEE Robotics and Automation Letters</div>
+<p data-en="How can a soft arm wrap around an object yet support its weight? We use MuJoCo and NSGA-II to jointly optimize the beam thickness of each module and the tendon commands for wrapping and grasping.">软体机械臂怎样既能贴合物体，又能承受负载？我们在 MuJoCo 中模拟缠绕和抓取，用 NSGA-II 联合优化各模块的梁厚与驱动绳的控制指令，让机械臂各段具有适合任务的刚度。</p>
+<div class="links"><button class="expand" aria-expanded="false" aria-controls="ral-more" data-en="My contribution">我的工作</button></div>
+<p id="ral-more" class="more" hidden data-en="I proposed the structural optimization approach, built the MuJoCo model, implemented the NSGA-II optimizer, ran the experiments and prepared the analysis and figures.">我提出结构优化方案，搭建 MuJoCo 模型、实现 NSGA-II 优化算法，并完成实验验证、结果分析和论文绘图。</p>
+</div></article>
+<article class="submitted" id="tase">
+<div class="work">
+<div class="meta"><b>IEEE T-ASE</b><span data-en="Submitted · Second author">在投 · 第二作者</span></div>
+<h3 lang="en">Model-Guided Residual Reinforcement Learning for the Hybrid Control of Tendon-Driven Soft Robots</h3>
+<div class="authors" lang="en">IEEE Transactions on Automation Science and Engineering</div>
+<p data-en="A tendon-driven soft arm can sag under its own weight. A piecewise constant curvature model supplies the baseline control signal, and a residual policy trained with PPO learns to correct errors caused by gravity and external loads.">绳驱软体机械臂会因重力和外载发生下垂。我们用分段常曲率模型计算基础控制量，再用 PPO 训练残差策略，在线补偿模型未能预测的偏差。</p>
+<div class="links"><button class="expand" aria-expanded="false" aria-controls="tase-more" data-en="My contribution">我的工作</button></div>
+<p id="tase-more" class="more" hidden data-en="I built the MuJoCo environment for the two-section continuum robot, designed the training curriculum and sim-to-real experiments, and helped transfer and test the policy on hardware.">我搭建了双段连续体机器人的 MuJoCo 仿真环境，设计课程学习和仿真到真机的实验方案，并参与策略迁移和真机验证。</p>
+</div></article>
+<button class="stone show-all" hidden data-en="All papers (4)">全部论文 (4)</button>
 </div></section>
 <section class="win" id="cv" data-cn="个人简历" data-en-title="CV" hidden>
 <div class="body cvBody">
@@ -183,6 +211,12 @@
 <p id="hint" role="status"></p>
 <div class="controls"><button data-move="-1" data-en="Left">左移</button><button class="solid" id="grab" data-en="Grab">抓取</button><button data-move="1" data-en="Right">右移</button><button id="restart" data-en="Reset">重置</button></div>
 </div></section>
+</dialog>
+<dialog id="figure-view" aria-labelledby="figure-name">
+<div class="cap"><span id="figure-name"></span>
+<button id="figure-zoom" class="stone">放大</button>
+<button id="figure-close" class="close stone" aria-label="关闭" data-label="Close">×</button></div>
+<div class="figure-pane" tabindex="0"><img alt=""></div>
 </dialog>
 <script defer src="scenery.js?v=flow7"></script>
 <script defer src="island-model.js?v=hinge2"></script>
