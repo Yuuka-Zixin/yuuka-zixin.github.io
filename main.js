@@ -146,6 +146,40 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(pos+(e.key==='ArrowRight'?16:-16))}
  if(e.code==='Space'&&!e.target.closest('.cap,.controls')){e.preventDefault();if(!e.repeat)grab()}
 })
+// Featured and classic homepage menus share the same dialogs and 3D scene.
+;(()=>{
+ const featured=$('#featured-menu'), classic=$('#classic-menu')
+ $('#layout-switch').onclick=()=>{
+   const useClassic=document.documentElement.classList.toggle('classic')
+   featured.hidden=useClassic
+   classic.hidden=!useClassic
+ }
+
+ const papers=$('.papers'), more=$('.show-all'), award=$('#challenge-cup')
+ function resetSelection(){
+   papers.classList.remove('only')
+   all('.papers article').forEach(e=>e.hidden=false)
+   more.hidden=true
+   award.classList.remove('focused')
+ }
+ all('[data-feature]').forEach(button=>button.onclick=()=>{
+   resetSelection()
+   const id=button.dataset.feature
+   if(id==='cup'){
+     award.classList.add('focused')
+     show('honors')
+     award.scrollIntoView({block:'nearest'})
+     return
+   }
+   papers.classList.add('only')
+   all('.papers article').forEach(e=>e.hidden=e.id!==id)
+   more.hidden=false
+   show('research')
+ })
+ more.onclick=()=>{resetSelection();papers.scrollTop=0;$('.close').focus()}
+ panel.addEventListener('close',resetSelection)
+})()
+
 function byHash(){const id=location.hash.slice(1);if(id)show(({home:'about',carve:'research'})[id]||id)}
 slots[0].classList.add('selected');translate();byHash()
 window.addEventListener('hashchange',byHash)

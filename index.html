@@ -9,11 +9,12 @@
 <meta property="og:description" content="哈尔滨工业大学 · 机器人学习与软体机器人 · CARVE, ICLR 2027">
 <link rel="icon" href="grass-block.png">
 <link rel="preload" as="image" href="island-surface.png?v=hinge2">
-<link rel="preload" as="font" href="ui.woff2?v=dawn1" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=dawn1">
+<link rel="preload" as="font" href="ui.woff2?v=highlights1" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=highlights1">
 <link rel="stylesheet" href="atmosphere.css?v=flow7">
+<link rel="stylesheet" href="highlights.css?v=1">
 <link rel="preload" href="island-light.png?v=dawn1" as="image">
-<script defer src="main.js?v=sky9"></script>
+<script defer src="main.js?v=highlights1"></script>
 <link rel="canonical" href="https://yuuka-zixin.github.io/">
 <meta property="og:url" content="https://yuuka-zixin.github.io/">
 <meta property="og:image" content="https://yuuka-zixin.github.io/sky-island.jpg">
@@ -32,13 +33,52 @@
 <div class="sky" aria-hidden="true"><div class="sun"></div><canvas id="vista"></canvas><div class="valley"></div></div>
 <header>
 <button class="player" data-open="about"><svg class="head"><use href="items.svg?v=sky9#face"/></svg><span>YuukaZixin</span></button>
-<button class="achievement" data-open="research" aria-label="CARVE 已被 ICLR 2027 录用，查看论文" data-label="CARVE accepted at ICLR 2027. View research"><svg><use href="items.svg?v=sky9#cup"/></svg><span><strong data-en="Achievement unlocked!">成就达成！</strong><br>CARVE · ICLR 2027</span></button>
+<div class="header-actions">
+<a class="profile-link" href="https://github.com/Yuuka-Zixin" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+<svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#compass"/></svg><span>GitHub</span>
+</a>
+<button id="layout-switch" aria-controls="featured-menu classic-menu">
+<span class="to-classic">
+<svg class="pix" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#77777b" d="M1 2h14v3H1zM1 7h14v3H1zM1 12h14v3H1z"/><path fill="#dddde1" d="M1 2h14v2H1zM1 7h14v2H1zM1 12h14v2H1z"/></svg>
+<span data-en="Classic menu">经典菜单</span>
+</span>
+<span class="to-featured achievement">
+<svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#cup"/></svg>
+<span><strong data-en="Highlights">成就面板</strong><br>CARVE · ICLR 2027</span>
+</span>
+</button>
+</div>
 </header>
 <main>
 <section class="menu">
 <h1 aria-label="Zixin Zhu"><canvas id="wordmark"></canvas><span class="splash">Robotics!</span></h1>
 <p class="bio" data-en="Zixin Zhu · Harbin Institute of Technology">朱梓昕 · 哈尔滨工业大学</p>
-<div class="options">
+<div class="options" id="featured-menu">
+<section class="showcase" aria-labelledby="featured-title">
+<div class="shelf-title">
+<svg class="pix" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#9c571a" d="M7 1h2v2h2v2h5v3h-2v2h-2v5H9v-2H7v2H4v-5H2V8H0V5h5V3h2z"/><path fill="#ffcc3f" d="M7 1h2v2h2v2h5v2h-2v2h-3v2h1v3H9v-2H7v2H4v-3h1V9H2V7H0V5h5V3h2z"/><path fill="#fff6a2" d="M7 2h2v4H7v2H3V6h3V4h1z"/></svg>
+<h2 id="featured-title" data-en="Selected highlights">代表成果</h2>
+<span class="rule"></span><span class="count">03</span>
+</div>
+<button class="entry" data-feature="carve">
+<span class="slot"><svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#gem"/></svg></span>
+<span class="details"><span class="name" data-en="CARVE · Multi-view actions">CARVE · 多视角潜在动作学习</span><span class="note"><b>ICLR 2027</b><span data-en="First author · Accepted">第一作者 · 已录用</span></span></span><span class="arrow"></span>
+</button>
+<button class="entry" data-feature="review">
+<span class="slot"><svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#book"/></svg></span>
+<span class="details"><span class="name" data-en="Embodied AI for soft robots">软体机器人的具身智能</span><span class="note"><b>Engineered Science</b><span data-en="2026 · Survey">2026 · 综述</span></span></span><span class="arrow"></span>
+</button>
+<button class="entry" data-feature="cup">
+<span class="slot"><svg class="pix" aria-hidden="true"><use href="items.svg?v=sky9#cup"/></svg></span>
+<span class="details"><span class="name" data-en="Challenge Cup">挑战杯 · 全国二等奖</span><span class="note"><b>2025</b><span data-en="National second prize">大学生课外学术科技作品竞赛</span></span></span><span class="arrow"></span>
+</button>
+</section>
+<div class="feature-actions">
+<button class="stone" data-open="about"><svg class="pix"><use href="items.svg?v=sky9#face"/></svg><span data-en="About me">关于我</span></button>
+<button class="stone" data-open="cv"><svg class="pix"><use href="items.svg?v=sky9#scroll"/></svg><span data-en="View CV">查看简历</span></button>
+</div>
+</div>
+<div class="options" id="classic-menu" hidden>
 <button class="stone" data-open="about" data-en="About Me">关于我</button>
 <button class="stone" data-open="research" data-en="Research">研究成果</button>
 <button class="stone" data-open="cv" data-en="View CV">查看简历</button>
@@ -93,7 +133,7 @@
 <div class="links"><a href="https://openreview.net/forum?id=1bjuVsKVni" target="_blank" rel="noopener"><svg><use href="#link"/></svg>OpenReview</a><button class="expand" aria-expanded="false" aria-controls="carve-more" data-en="My contribution">我的工作</button></div>
 <p id="carve-more" class="more" hidden data-en="I developed the method, implemented the model and training pipeline, and ran comparisons and ablations on video prediction, action representation, behavior cloning and visual planning.">我提出了全局与视角私有动作分解方法，完成模型和训练代码，并在视频预测、动作表征、行为克隆与视觉规划四类任务上开展对比和消融实验。</p>
 </div></article>
-<article>
+<article id="review">
 <div class="art"><img src="soft.svg" width="320" height="194" alt=""></div>
 <div class="work">
 <div class="meta"><b>Engineered Science</b><span data-en="2026 · Review">2026 · 综述</span></div>
@@ -103,6 +143,7 @@
 <div class="links"><a href="https://www.espublisher.com/journals/articledetails/2073" target="_blank" rel="noopener"><svg><use href="#link"/></svg><span data-en="Journal article">期刊原文</span></a><button class="expand" aria-expanded="false" aria-controls="review-more" data-en="My contribution">我的工作</button></div>
 <p id="review-more" class="more" hidden data-en="I surveyed the literature, organized the approaches across the four research areas and contributed to the figures.">我参与文献调研，梳理四类技术路线，并参与设计和绘制综述图示。</p>
 </div></article>
+<button class="stone show-all" hidden data-en="All papers">全部论文</button>
 </div></section>
 <section class="win" id="cv" data-cn="个人简历" data-en-title="CV" hidden>
 <div class="body cvBody">
@@ -113,7 +154,7 @@
 <div class="body awards">
 <ul>
 <li><time>2025–2026</time><strong data-en="National Encouragement Scholarship">国家励志奖学金</strong><span data-en="National scholarship">国家级</span></li>
-<li><time>2025.12</time><strong data-en="Challenge Cup · National College Student Extracurricular Academic Science and Technology Competition">“挑战杯”全国大学生课外学术科技作品竞赛</strong><span data-en="National second prize">国家级二等奖</span></li>
+<li id="challenge-cup"><time>2025.12</time><strong data-en="Challenge Cup · National College Student Extracurricular Academic Science and Technology Competition">“挑战杯”全国大学生课外学术科技作品竞赛</strong><span data-en="National second prize">国家级二等奖</span></li>
 <li><time>2025.08</time><strong data-en="National University Students Intelligent Car Race">全国大学生智能汽车竞赛</strong><span data-en="Provincial second prize">省部级二等奖</span></li>
 <li><time>2024–2025</time><strong data-en="People’s Scholarship · Harbin Institute of Technology">哈尔滨工业大学人民奖学金</strong><span data-en="First class in fall · Second class in spring">秋季一等 · 春季二等</span></li>
 </ul></div></section>
