@@ -19,7 +19,10 @@ body.night:not(.flat) .sun{
 body.night:not(.flat) .sun:after{content:"";position:absolute;inset:0;background:linear-gradient(#99c8e65e 0 0) 25% 65% / 25% 25% no-repeat,linear-gradient(#b3d5ec52 0 0) 80% 17% / 32% 18% no-repeat,linear-gradient(#b3d5ec64 0 0) 55% 85% / 15% 15% no-repeat}
 body:not(.flat) .valley{background-image:url(river-day.webp?v=dawn1);filter:blur(2.8px);mask-image:linear-gradient(transparent 33%,#000 50%)}
 body.night:not(.flat) .valley{background-image:url(river-moon.webp?v=dawn1);filter:blur(2.4px)}
-body:not(.flat) #vista{mask-image:linear-gradient(#000 0%,#fff 30%,transparent 55%);filter:blur(.75px);opacity:.97}
+.valley canvas{display:none}
+body:not(.flat) .valley.ready{background:none;filter:none;mask-image:none}
+body:not(.flat) .valley.ready canvas{display:block;width:100%;height:100%}
+body:not(.flat) #vista{height:51.76%;mask-image:none;filter:none;opacity:.97}
 body:not(.flat) .sky:before{
  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
  background:radial-gradient(ellipse at 50% 44%,transparent 48%,#17173552 110%),
@@ -34,8 +37,8 @@ body:not(.flat) .bio{text-shadow:2px 2px 0 #192948,0 1px 6px #081123}
  body:not(.flat) .sky{--sx:13%;--sy:28%}
  body:not(.flat) .sun{width:8vw}
 }
-.aura{position:absolute;top:50%;left:0;translate:0 -50%;width:100%;pointer-events:none;animation:float 4s ease-in-out infinite alternate}
-#island.dragging+.aura{animation-play-state:paused}
+.gpu-island,.aura{position:absolute;top:50%;left:0;translate:0 -50%;width:100%;pointer-events:none;animation:float 4s ease-in-out infinite alternate}
+#island.dragging~:is(.aura,.gpu-island){animation-play-state:paused}
 .inside .aura{animation:none}
 body.scenic:not(.flat) .sky{--sx:54%;--sy:19%}
 @media(max-aspect-ratio:1/1){body.scenic:not(.flat) .sky{--sx:20%;--sy:23%}}

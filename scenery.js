@@ -80,10 +80,63 @@ function atmosphere(w,h){
  g.globalAlpha=1
 }
 
+// Bake the blur and distance fade once per sky change. Keeping CSS masks
+// on two viewport-sized layers forces the compositor to blend them on
+// every frame, even when all that changed was the island's orientation.
+function soften(canvas,radius,start,end,reverse=false){
+ const w=canvas.width,h=canvas.height
+ const ctx=canvas.getContext('2d')
+ ctx.save()
+ if('filter' in ctx){
+  ctx.filter='blur('+radius+'px)'
+  ctx.globalCompositeOperation='copy'
+  ctx.drawImage(canvas,0,0)
+  ctx.filter='none'
+ }
+ const fade=ctx.createLinearGradient(0,0,0,h)
+ fade.addColorStop(start,reverse?'black':'transparent')
+ fade.addColorStop(end,reverse?'transparent':'black')
+ ctx.globalCompositeOperation='destination-in'
+ ctx.fillStyle=fade
+ ctx.fillRect(0,0,w,h)
+ ctx.restore()
+}
+const valley=document.querySelector('.valley')
+const landscape=document.createElement('canvas')
+landscape.setAttribute('aria-hidden','true')
+valley.append(landscape)
+const photos=new Map()
+let lastSky
+async function backdrop(night){
+ const key=night?'moon':'day'
+ if(!photos.has(key)){
+  const img=new Image()
+  img.src='river-'+key+'.webp?v=dawn1'
+  photos.set(key,img)
+ }
+ const img=photos.get(key)
+ try{await img.decode()}catch{return}
+ if(lastSky!==key)return
+ landscape.width=1440;landscape.height=810
+ landscape.getContext('2d').drawImage(img,0,0,1440,810)
+ soften(landscape,night?2.4:2.8,.33,.5)
+ valley.classList.add('ready')
+}
 function scenery(){
+ const night=document.body.classList.contains('night'),flat=document.body.classList.contains('flat')
+ const key=flat?'flat'+night:night?'moon':'day'
+ if(lastSky===key)return
+ lastSky=key
+ if(!flat)backdrop(night)
+ else valley.classList.remove('ready')
  seed=782
- const W=bg.width=1440,H=bg.height=850
- if(!document.body.classList.contains("flat"))return atmosphere(W,H)
+ const W=bg.width=1440,H=850
+ bg.height=flat?H:Math.ceil(H*.55)
+ if(!flat){
+  atmosphere(W,H)
+  soften(bg,.75,.3,.55,true)
+  return
+ }
  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  if(document.body.classList.contains("night"))for(let i=0;i<240;i++)rect(rand()*W,rand()*.72*H,2,2,"rgba(255,255,255,.85)")
  const poly=(pts,c)=>{g.beginPath(); for(const [x,y] of pts)g.lineTo(x,y);g.closePath();g.fillStyle=c;g.fill()}

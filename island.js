@@ -104,6 +104,15 @@ const exterior=[...opaque,...doorFaces]
 const interior=faces.filter(f=>f.room)
 const reflected=faces.filter(f=>!f.cutawayOnly&&!f.indoor&&f.base[1]+f.b[1]>=-.111)
 let doorBackdrop=null
+let gpu=null,accelerated=false,pickView
+function useSoftware(error){
+ console.warn('Using software island renderer',error)
+ gpu?.surface.remove()
+ canvas.style.opacity=''
+ gpu=null
+ accelerated=false
+ update()
+}
 const doorButton=document.querySelector('#door')
 let doorOpen=false,swing=0,lastSwing=0
 function toggleDoor(){
@@ -346,6 +355,10 @@ function firelight(time){
 function animate(){
  if(scheduled)return
  if(!moving.matches||document.hidden||document.querySelector('#panel[open]'))return
+ if(accelerated){
+  try{gpu.paint(performance.now())}catch(error){useSoftware(error)}
+  return
+ }
  waterFrame()
  if(!glows.length)return
  for(const {x,y,r} of glows){
@@ -355,7 +368,7 @@ function animate(){
  firelight(performance.now())
 }
 
-function raster(project,center,color,depth,W,H,mirror,list){
+function raster(project,center,color,depth,W,H,mirror,list,ids=hit){
  for(const f of list){
   if(!f.twoSided&&project(f.normal)[2]<.001)continue
   let [x0,y0,z0]=project(f.base)
@@ -381,12 +394,12 @@ function raster(project,center,color,depth,W,H,mirror,list){
    for(let i=y*W+xmin;i<end;i++,u+=du,v+=dv,z+=dz){
     if(u<0||u>=1||v<0||v>=1)continue
     if(pick){
-     if(z>=depth[i]-.001)hit[i]|=4
+     if(z>=depth[i]-.001)ids[i]|=4
     }else if(z>depth[i]){
      const pixel=tex[(v*th|0)*tw+(u*tw|0)]
      if(!pixel)continue
      depth[i]=z;color[i]=pixel
-     if(!mirror)hit[i]=tag
+     if(!mirror)ids[i]=tag
     }
    }
   }
@@ -467,6 +480,7 @@ function scatter(color){
 // the zoom and hit map in the same coordinates, then restore full detail.
 let lastWidth,lastHeight,interacting=false,settleTimer
 function adjustView(){
+ if(accelerated){update();return}
  interacting=true
  clearTimeout(settleTimer)
  settleTimer=setTimeout(()=>{
@@ -475,27 +489,99 @@ function adjustView(){
  },105)
  update()
 }
+// A mouse notch spans a handful of display frames. High-frequency
+// touchpad deltas stay proportional and direct manipulation tracks 1:1.
+let zoomGoal=null,zoomTime=0,zoomEase=30
+let turnX=0,turnY=0,turnTime=0
+function stopEasing(){
+ zoomGoal=null
+ turnX=turnY=0
+}
+function turnBy(x,y){
+ if(!turnX&&!turnY)turnTime=performance.now()-8
+ turnX+=x;turnY+=y
+ adjustView()
+}
+function advanceTurn(){
+ if(!turnX&&!turnY)return
+ const now=performance.now()
+ const done=!moving.matches||Math.abs(turnX)+Math.abs(turnY)<.0008
+ const fraction=done?1:1-Math.exp(-Math.max(1,now-turnTime)/28)
+ turnTime=now
+ yaw+=turnX*fraction
+ pitch+=turnY*fraction
+ turnX*=1-fraction;turnY*=1-fraction
+ if(done)clampView()
+ else update()
+}
+function zoomBy(amount){
+ const now=performance.now()
+ if(zoomGoal===null)zoomTime=now-8
+ zoomEase=Math.abs(amount)<.035?13:30
+ zoomGoal=Math.max(.52,Math.min(2.1,(zoomGoal??zoom)*Math.exp(amount)))
+ if(!moving.matches){zoom=zoomGoal;zoomGoal=null}
+ adjustView()
+}
+function advanceZoom(){
+ if(zoomGoal===null)return
+ const now=performance.now(),dt=Math.max(1,now-zoomTime)
+ zoomTime=now
+ const distance=Math.log(zoomGoal/zoom)
+ if(!moving.matches||Math.abs(distance)<.001){
+  zoom=zoomGoal
+  zoomGoal=null
+ }else{
+  zoom*=Math.exp(distance*(1-Math.exp(-dt/zoomEase)))
+  doorBackdrop=null
+  scheduleFrame()
+ }
+}
 function render(){
  scheduled=false
+ advanceZoom()
+ advanceTurn()
  lastWidth=canvas.clientWidth;lastHeight=canvas.clientHeight
  const nativeRatio=Math.min(2,devicePixelRatio,1280/Math.max(lastWidth,lastHeight))
- const ratio=interacting?Math.min(nativeRatio,Math.sqrt(340000/(lastWidth*lastHeight))):nativeRatio
+ accelerated=!!gpu&&!inside&&shaded&&moving.matches
+ const ratio=interacting&&!accelerated?Math.min(nativeRatio,Math.sqrt(340000/(lastWidth*lastHeight))):nativeRatio
  const w=Math.round(lastWidth*ratio),h=Math.round(lastHeight*ratio)
  if(!w||!h)return
  if(w!==W||h!==H){
   doorBackdrop=null
   canvas.width=W=w;canvas.height=H=h
+  frame=null
+ }
+ if(!accelerated&&(!frame||frame.width!==W||frame.height!==H)){
   frame=ctx.createImageData(W,H)
   depth=new Float32Array(W*H)
   waterMap=new Uint16Array(W*H)
   hit=new Uint8Array(W*H)
  }
- const color=new Uint32Array(frame.data.buffer)
  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch)
  const scale=(inside?Math.min(W/6.65,H/6.25):Math.min(W/19.2,canvas.parentElement.clientHeight*ratio/17.6))*zoom
  const project=([x,y,z])=>[(c*x-s*z)*scale,((s*x+c*z)*b-y*a)*scale,(s*x+c*z)*a+y*b]
  const center=inside?project([2.1,1.08,-1.6]):[0,-.65*scale]
  if(swing!==Number(doorOpen))swingDoor()
+ if(accelerated){
+  aura.hidden=true
+  if(gpu.surface.hidden){
+   canvas.style.opacity='0'
+   gpu.surface.hidden=false
+   const motion=canvas.getAnimations()[0],layer=gpu.surface.getAnimations()[0]
+   if(motion&&layer&&motion.startTime!==null)layer.startTime=motion.startTime
+  }
+  if(gpu.surface.style.height!==lastHeight+'px')gpu.surface.style.height=lastHeight+'px'
+  const sun=sunElement.getBoundingClientRect(),rect=gpu.surface.getBoundingClientRect()
+  try{
+   gpu.prepare(W,H,scale,yaw,pitch,night,(sun.x+sun.width*.5-rect.left)/rect.width,(sun.y+sun.height*.5-rect.top)/rect.height)
+   gpu.paint(performance.now())
+   pickView={project,center}
+  }catch(error){useSoftware(error)}
+  return
+ }
+ canvas.style.opacity=''
+ if(gpu)gpu.surface.hidden=true
+ const color=new Uint32Array(frame.data.buffer)
  // Cache the scene behind the hinged panel only while it swings. Other
  // changes (camera, theme, resize) invalidate the cache through update().
  const swinging=!inside&&swing!==Number(doorOpen)
@@ -519,21 +605,25 @@ function render(){
  ctx.putImageData(frame,0,0)
  firelight(moving.matches?performance.now():0)
 }
-function update(){
+function clampView(){
  doorBackdrop=null
  zoom=Math.min(2.1,Math.max(.52,zoom))
  pitch=Math.min(1.23,Math.max(.06,pitch))
  if(inside)yaw=Math.min(1.52,Math.max(.05,yaw))
+}
+function update(){
+ clampView()
  scheduleFrame()
 }
 function scheduleFrame(){
  if(!scheduled){scheduled=true;requestAnimationFrame(render)}
 }
-function reset(){clearTimeout(settleTimer);interacting=false;[yaw,pitch,zoom]=inside?roomInitial:initial;update()}
+function reset(){stopEasing();clearTimeout(settleTimer);interacting=false;[yaw,pitch,zoom]=inside?roomInitial:initial;update()}
 const roomButton=document.querySelector('#room')
 let priorView,press
 function viewCabin(open){
  if(open===inside)return
+ stopEasing()
  clearTimeout(settleTimer);interacting=false
  if(open){
   priorView=[yaw,pitch,zoom]
@@ -553,10 +643,21 @@ new MutationObserver(()=>{
  update()
 }).observe(document.body,{attributes:true,attributeFilter:['class']})
 function targetAt(e){
- if(!hit||inside)return false
- const r=canvas.getBoundingClientRect()
+ if(inside||(!accelerated&&!hit))return false
+ const r=(accelerated?gpu.surface:canvas).getBoundingClientRect()
  const x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*H/r.height)
  if(x<0||x>=W||y<0||y>=H)return null
+ // Test only the pointer's row on the CPU. Reading a pixel back from a
+ // GPU framebuffer would stall drawing until the whole frame is finished.
+ if(accelerated&&pickView){
+  const pad=e.pointerType==='touch'?Math.ceil(6*W/r.width):0
+  const span=1+2*pad,ids=new Uint8Array(span)
+  const {project,center}=pickView
+  const at=[center[0]+x+.5-W/2,center[1]+y+.5-H/2]
+  raster(project,at,new Uint32Array(span),new Float32Array(span).fill(-Infinity),span,1,false,exterior,ids)
+  if(ids.some(id=>id&4))return doorButton
+  return ids[pad]?roomButton:null
+ }
  const id=hit[y*W+x]
  if(id&4)return doorButton
  // Give fingers a little extra width on the narrow edge of the door.
@@ -584,6 +685,7 @@ const pointers=new Map()
 const gap=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)||1}
 canvas.onpointerdown=e=>{
  if(e.button!==0)return
+ stopEasing()
  const target=!pointers.size&&targetAt(e)
  press=target?{id:e.pointerId,x:e.x,y:e.y,target}:null
  canvas.style.cursor=''
@@ -606,11 +708,21 @@ canvas.onpointermove=e=>{
  adjustView()
 }
 canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging')}
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom*=Math.exp(-Math.sign(e.deltaY)*.105);adjustView()},{passive:false})
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault()
+ const pixels=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?lastHeight:1)
+ if(pixels)zoomBy(-Math.sign(pixels)*Math.min(.105,Math.abs(pixels)*(e.ctrlKey ? .008 : .00105)))
+},{passive:false})
 canvas.onkeydown=e=>{
  if(e.key==='Enter'){e.preventDefault();roomButton.click();roomButton.focus({preventScroll:true});return}
- const actions={ArrowRight:()=>yaw-=.14,ArrowLeft:()=>yaw+=.14,ArrowUp:()=>pitch+=.09,ArrowDown:()=>pitch-=.09,'+':()=>zoom*=1.12,'=':()=>zoom*=1.12,'-':()=>zoom/=1.12,Home:reset,'0':reset}
- if(actions[e.key]){e.preventDefault();actions[e.key]();if(actions[e.key]!==reset)adjustView()}
+ if(['+','=','-'].includes(e.key)){
+  e.preventDefault()
+  zoomBy((e.key==='-'?-1:1)*Math.log(1.12))
+  return
+ }
+ if(e.key==='Home'||e.key==='0'){e.preventDefault();reset();return}
+ const dir={ArrowRight:[-.14,0],ArrowLeft:[.14,0],ArrowUp:[0,.09],ArrowDown:[0,-.09]}[e.key]
+ if(dir){e.preventDefault();turnBy(...dir)}
 }
 canvas.ondblclick=e=>{if(targetAt(e)!==doorButton)reset()}
 document.querySelector('#reset').onclick=reset
@@ -619,13 +731,44 @@ new ResizeObserver(()=>{
  if(canvas.clientWidth!==lastWidth||canvas.clientHeight!==lastHeight)update()
 }).observe(canvas)
 render()
-setInterval(animate,50)
+moving.addEventListener('change',update)
+// Keep idle updates aligned to refresh boundaries. Input owns the next
+// frame whenever it arrives. Hidden pages and reduced motion need no loop.
+let animationId=0,lastPaint=0
+function tick(time){
+ animationId=requestAnimationFrame(tick)
+ if(time-lastPaint<(accelerated?32:49))return
+ lastPaint=time
+ animate()
+}
+function playback(){
+ cancelAnimationFrame(animationId)
+ if(!document.hidden&&moving.matches)animationId=requestAnimationFrame(tick)
+}
+document.addEventListener('visibilitychange',playback)
+moving.addEventListener('change',playback)
+playback()
 try{
  await lightMap.decode()
  atlas.width=lightMap.width;atlas.height=lightMap.height
  paint.drawImage(lightMap,0,0)
  await lightSurfaces(paint.getImageData(0,0,atlas.width,atlas.height).data)
  lightReady=true
+ if(moving.matches&&typeof createIslandGPU==='function'){
+  try{
+   gpu=createIslandGPU(opaque,doorFaces.filter(f=>!f.pick),faces.water,texels.subarray(offset))
+   if(gpu){
+    const layer=gpu.surface
+    layer.className='gpu-island'
+    layer.hidden=true
+    layer.setAttribute('aria-hidden','true')
+    layer.addEventListener('webglcontextlost',()=>{
+     if(gpu?.surface===layer)useSoftware('WebGL context lost')
+    },{once:true})
+    canvas.after(layer)
+   }
+  }catch(error){useSoftware(error)}
+ }
  applyLighting()
  update()
 }catch(error){console.warn('Using base island lighting',error)}
