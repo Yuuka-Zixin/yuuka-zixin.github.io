@@ -185,14 +185,25 @@ function createIslandGPU(opaque,doors,water,frames){
   rgb+=warmth*vec3(1.,.48,.08)*(night?.044:.014);
   result=vec4(rgb,max(max(rgb.r,rgb.g),rgb.b));
  }`)
+ // Bake the soft halo when the camera changes. The animated composite
+ // now needs only one filtered lookup instead of four per output pixel.
+ const soften=program(quad,`
+ uniform sampler2D light;
+ in vec2 uv;
+ out vec4 result;
+ void main(){
+  vec2 d=.8/vec2(textureSize(light,0));
+  result=.25*(texture(light,uv+d)+texture(light,uv-d)+texture(light,uv+vec2(d.x,-d.y))+texture(light,uv+vec2(-d.x,d.y)));
+ }`)
  const composite=program(quad,`
  uniform sampler2D scene,water,aura;
  uniform float fire,wind,phase;
+ uniform vec4 wetBox;
  uniform bool night;
  in vec2 uv;
  out vec4 result;
  void main(){
-  vec4 c=texture(scene,uv),w=texture(water,uv);
+  vec4 c=texture(scene,uv);
   if(c.a>.68&&c.a<.82&&wind>0.){
    float gust=sin(phase+uv.y*15.)+.43*sin(phase*2.6+uv.x*23.+uv.y*21.);
    vec4 leaf=texture(scene,uv+vec2(wind*gust,.25*wind*gust)/vec2(textureSize(scene,0)));
@@ -200,9 +211,11 @@ function createIslandGPU(opaque,doors,water,frames){
   }
   if(c.a>.4&&c.a<.6)c.rgb+=vec3(.28,.145,.025)*(night?1.:.62)*fire;
   if(c.a>0.)c.a=1.;
-  if(w.a>0.)c=w;
-  vec2 d=.8/vec2(textureSize(aura,0));
-  vec4 h=.25*(texture(aura,uv+d)+texture(aura,uv-d)+texture(aura,uv+vec2(d.x,-d.y))+texture(aura,uv+vec2(-d.x,d.y)));
+  if(all(greaterThanEqual(gl_FragCoord.xy,wetBox.xy))&&all(lessThanEqual(gl_FragCoord.xy,wetBox.zw))){
+   vec4 w=texelFetch(water,ivec2(gl_FragCoord.xy),0);
+   if(w.a>0.)c=w;
+  }
+  vec4 h=texture(aura,uv);
   if(h.r>h.g*1.5)h*=fire;
   result=vec4(c.rgb*c.a,c.a)*(1.-h.a*.62)+h;
  }`)
@@ -274,17 +287,18 @@ function createIslandGPU(opaque,doors,water,frames){
   return {fb,tex,depth,w,h}
  }
  const mirror=target(256,256,true)
- let scene,wet,halo
+ let scene,wet,halo,softHalo
  function resize(w,h){
   if(scene&&w===scene.w&&h===scene.h)return
   if(scene){
    gl.deleteRenderbuffer(scene.depth)
-   for(const t of [scene,wet,halo]){gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb)}
+   for(const t of [scene,wet,halo,softHalo]){gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb)}
   }
   surface.width=w;surface.height=h
   scene=target(w,h,true)
   wet=target(w,h,scene.depth)
   halo=target(Math.ceil(w/8),Math.ceil(h/8),null,true)
+  softHalo=target(halo.w,halo.h,null,true)
  }
  function begin(shader,dest,geometry,clearDepth){
   gl.useProgram(shader.p)
@@ -293,7 +307,9 @@ function createIslandGPU(opaque,doors,water,frames){
   gl.viewport(0,0,dest?.w||scene.w,dest?.h||scene.h)
   if(geometry)gl.enable(gl.DEPTH_TEST)
   else gl.disable(gl.DEPTH_TEST)
-  gl.clear(gl.COLOR_BUFFER_BIT|(clearDepth?gl.DEPTH_BUFFER_BIT:0))
+  // Screen quads cover the whole target. Animated water overwrites
+  // the same fragments until a new camera or door pose is prepared.
+  if(clearDepth)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  }
  function bind(slot,tex,unit){
   gl.activeTexture(gl.TEXTURE0+unit)
@@ -302,7 +318,23 @@ function createIslandGPU(opaque,doors,water,frames){
  }
  gl.depthFunc(gl.LEQUAL)
  const drawQuad=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
+ // Derive a conservative projected water rectangle from the mesh.
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
+ for(const face of water)for(const pt of face.vertices)for(let j=0;j<3;j++){
+  lo[j]=Math.min(lo[j],pt[j]);hi[j]=Math.max(hi[j],pt[j])
+ }
+ function waterBounds(w,h){
+  let x0=w/2-1,x1=w/2+1,y0=h/2+.65*scale-1,y1=h/2+.65*scale+1
+  for(let j=0;j<3;j++){
+   const dx=view[j*3],dy=view[j*3+1]
+   x0+=Math.min(lo[j]*dx,hi[j]*dx);x1+=Math.max(lo[j]*dx,hi[j]*dx)
+   y0+=Math.min(lo[j]*dy,hi[j]*dy);y1+=Math.max(lo[j]*dy,hi[j]*dy)
+  }
+  // Fragment coordinates start at the lower left.
+  gl.uniform4f(composite.wetBox,x0,h-y1,x1,h-y0)
+ }
  let ratio,pool,scale,night,view,yaw,pitch,weather,clouds,rain
+ let doorChanged=true
  function prepare(w,h,zoomScale,angle,elevation,isNight,sunX,sunY){
   resize(w,h)
   scale=zoomScale;night=isNight;yaw=angle;pitch=elevation
@@ -315,9 +347,12 @@ function createIslandGPU(opaque,doors,water,frames){
   view=basis(scale,1)
   const centerX=(-.5*c-3.5*s)*scale,centerY=((-.5*s+3.5*c)*b+.112*a)*scale
   pool=[w*.5+centerX,h*.5-centerY-.65*scale]
-  for(let i=opaque.length;i<list.length;i++)pose(i)
-  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
-  gl.bufferSubData(gl.ARRAY_BUFFER,opaque.length*64,attrs.subarray(opaque.length*16))
+  if(doorChanged){
+   for(let i=opaque.length;i<list.length;i++)pose(i)
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
+   gl.bufferSubData(gl.ARRAY_BUFFER,opaque.length*64,attrs,opaque.length*16)
+   doorChanged=false
+  }
   const materials=atlas(night)
   for(const dest of [mirror,scene]){
    const flip=dest===mirror
@@ -338,31 +373,40 @@ function createIslandGPU(opaque,doors,water,frames){
   gl.uniform1i(glow.night,night||clouds>0)
   gl.uniform1f(glow.radius,scale*.11)
   drawQuad()
- }
- function paint(time){
-  if(gl.isContextLost())throw Error('Lost graphics context')
-  begin(liquid,wet,stream)
-  bind(liquid.scene,scene.tex,0);bind(liquid.mirror,mirror.tex,1);bind(liquid.flow,flow,2)
+  begin(soften,softHalo)
+  bind(soften.light,halo.tex,0)
+  drawQuad()
+  gl.bindFramebuffer(gl.FRAMEBUFFER,wet.fb)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  gl.useProgram(liquid.p)
   gl.uniformMatrix3fv(liquid.basis,false,view)
   gl.uniform2f(liquid.size,scene.w,scene.h)
   gl.uniform2f(liquid.origin,0,-.65*scale)
   gl.uniform2fv(liquid.pool,pool)
   gl.uniform1f(liquid.ratio,ratio)
   gl.uniform1f(liquid.spread,scale*ratio)
-  gl.uniform1f(liquid.clock,time*.001)
   gl.uniform1i(liquid.night,night)
   gl.uniform1f(liquid.fresnel,.28+.54*(1-Math.sin(pitch))**3)
   gl.uniform1f(liquid.rain,rain)
   gl.uniform1f(liquid.clouds,clouds)
   gl.uniform1f(liquid.shine,(1.-clouds*.95)*(.24+.76*Math.max(0,Math.cos(yaw-.22))**7)*Math.cos(pitch))
+  bind(liquid.scene,scene.tex,0);bind(liquid.mirror,mirror.tex,1);bind(liquid.flow,flow,2)
+  gl.useProgram(composite.p)
+  waterBounds(w,h)
+  gl.uniform1i(composite.night,night)
+  gl.uniform1f(composite.wind,weather&&weather!=='off'?scale*(.025+.032*rain):0)
+  // Keep all five textures bound while idle. Only time uniforms change.
+  gl.uniform1i(composite.scene,0)
+  bind(composite.water,wet.tex,3);bind(composite.aura,softHalo.tex,4)
+ }
+ function paint(time){
+  begin(liquid,wet,stream)
+  gl.uniform1f(liquid.clock,time*.001)
   gl.drawArrays(gl.TRIANGLES,0,water.length*3)
   begin(composite,null)
   gl.uniform1f(composite.fire,.96+.055*Math.sin(time*.007)+.04*Math.sin(time*.0196))
-  gl.uniform1i(composite.night,night)
-  gl.uniform1f(composite.wind,weather&&weather!=='off'?scale*(.025+.032*rain):0)
   gl.uniform1f(composite.phase,time*.0017)
-  bind(composite.scene,scene.tex,0);bind(composite.water,wet.tex,1);bind(composite.aura,halo.tex,2)
   drawQuad()
  }
- return {prepare,paint,surface}
+ return {prepare,paint,surface,moveDoor(){doorChanged=true}}
 }

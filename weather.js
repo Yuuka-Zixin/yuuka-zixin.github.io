@@ -5,6 +5,7 @@
  const choices=all('[data-sky]'),motion=matchMedia('(prefers-reduced-motion: no-preference)')
  const sky=$('#distant').getContext('2d'),fore=$('#flurry').getContext('2d')
  const cycle=[['clear',55],['rain',28],['storm',16],['rain',14],['clear',48],['snow',38]]
+ let animate=motion.matches
  let mode='auto',weather,step=0,elapsed=0,time=0,last=0,frame=0,view
  try{
   const pref=localStorage.getItem('zixin-weather')
@@ -64,6 +65,9 @@
  },true)
  new MutationObserver(label).observe(root,{attributeFilter:['lang']})
 
+ // Only small patches change under a clear sky. Remember their bounds
+ // so the compositor can reuse the rest of each transparent layer.
+ let distantPatch,nearPatch
  let w,h,n
  const particles=Array.from({length:920},()=>[Math.random(),Math.random(),Math.random(),Math.random()*6.28])
  const fract=x=>x-Math.floor(x)
@@ -73,15 +77,21 @@
   w=Math.round(innerWidth*ratio);h=Math.round(innerHeight*ratio)
   for(const ctx of [sky,fore]){ctx.canvas.width=w;ctx.canvas.height=h}
   n=Math.max(90,Math.round(w*h/2100))
+  if(weather)seedPrecipitation()
   position()
  }
  // The island publishes its projected trunk and pool when the camera changes.
  // No DOM measurements or hit testing are needed in the particle loop.
- window.islandWeather={camera(tree,pool,unit){view={tree,pool,unit}}}
+ let movingCamera=false,lastDraw=0
+ window.islandWeather={
+  camera(tree,pool,unit){view={tree,pool,unit}},
+  moving(active){movingCamera=active}
+ }
  function birds(){
   const t=time%24
   if(t>16)return
   const scale=Math.max(1,Math.round(Math.min(w,h)/470))
+  distantPatch=[Math.floor(w*(1.08-.076*t))-8*scale,Math.floor(.1*h)-22*scale,50*scale,Math.ceil(.11*h)+44*scale]
   sky.fillStyle='#343143'
   for(let i=0;i<5;i++){
    const x=Math.round(w*(1.08-.076*t)+[0,19,34,13,27][i]*scale)
@@ -98,6 +108,7 @@
   const a=(time+13)%17
   if(a>1.45)return
   const x=w*(.74-.24*a),y=h*(.035+.19*a)
+  distantPatch=[Math.floor(x)-3,Math.floor(y-63*h/w)-3,86,Math.ceil(63*h/w)+9]
   for(let i=0;i<26;i++){
    sky.fillStyle=i?'#aadffe':'white'
    sky.globalAlpha=(1-i/26)*Math.sin(Math.PI*a/1.45)
@@ -110,6 +121,7 @@
   const unit=view.unit*w
   if(night){
    const [u,v]=view.pool
+   nearPatch=[Math.floor(u*w-5.1*unit)-10,Math.floor(v*h-3.1*unit)-10,Math.ceil(10.2*unit)+20,Math.ceil(4.2*unit)+20]
    for(let i=0;i<19;i++){
     const [a,b,c,d]=particles[i],t=time*(.5+c*.56)+d
     const x=u*w+((a-.5)*9+Math.sin(t)*.54)*unit
@@ -124,6 +136,7 @@
    }
   }else{
    const [u,v]=view.tree
+   nearPatch=[Math.floor(u*w-2.5*unit)-6,Math.floor(v*h-.2*unit)-8,Math.ceil(7.7*unit)+22,Math.ceil(5.9*unit)+18]
    for(let i=0;i<8;i++){
     const [a,b,c,d]=particles[i],t=fract(time*(.105+.06*c)+a)
     const x=u*w+((b-.5)*3.5+t*2.6+Math.sin(d+t*11)*.7)*unit
@@ -137,48 +150,69 @@
   }
   fore.globalAlpha=1
  }
+ // Precompute fixed per-drop parameters. Bin the snow by opacity for
+ // batching, and keep rain in two stroke paths, one per depth layer.
+ const layers=[{ctx:sky,near:false},{ctx:fore,near:true}]
+ function seedPrecipitation(){
+  const snow=weather==='snow',storm=weather==='storm'
+  const count=Math.round(n*(storm?2.2:snow ? .65:1.22))
+  for(const layer of layers)layer.drops=[]
+  for(let i=0;i<count;i++){
+   const layer=layers[i%5===0?1:0],near=layer.near
+   const [a,b,c,d]=particles[i]
+   const speed=(snow?40:storm?705:540)*(.64+.64*c)*(near?1.23:.84)
+   const size=near?3+Math.round(c):1+Math.round(c)
+   layer.drops.push({x:a*(w+24),y:b*(h+38),speed,length:speed*.018,d,size,cross:near&&c>.65,alpha:Math.round(c*4)})
+  }
+  if(snow)for(const layer of layers)layer.drops.sort((a,b)=>a.alpha-b.alpha)
+ }
  function precipitation(){
   const snow=weather==='snow',storm=weather==='storm'
   const gust=Math.sin(time*.7)*16
   const wind=storm ? .32 : .14
-  const count=Math.round(n*(storm?2.2:snow ? .65:1.22))
-  for(const ctx of [sky,fore]){
-   const near=ctx===fore
-   ctx.fillStyle=snow?'#f7fdff':'#d0eaff'
-   ctx.strokeStyle=night?'#a3cdff':'#d8efff'
-   ctx.lineWidth=near?1.55:1
-   ctx.globalAlpha=near ? .56:.32
-   ctx.beginPath()
-   for(let i=near?0:1;i<count;i+=near?5:1){
-    if(!near&&i%5===0)continue
-    const [a,b,c,d]=particles[i]
-    const speed=(snow?40:storm?705:540)*(.64+.64*c)*(near?1.23:.84)
-    const y=fract(b+time*speed/(h+38))*(h+38)-18
-    const drift=snow?Math.sin(d+time*.95)*16-time*10:-time*speed*wind-gust
-    const x=fract(a+drift/(w+24))*(w+24)-12
-    if(snow){
-     const s=near?3+Math.round(c):1+Math.round(c)
-     ctx.globalAlpha=(near ? .68:.34)+.29*c
-     dot(ctx,x,y,s)
-     if(near&&c>.65){
-      ctx.globalAlpha=.56;ctx.fillRect(x-2,y+1,s+4,2);ctx.fillRect(x+1,y-2,2,s+4)
+  for(const {ctx,near,drops} of layers){
+   if(snow){
+    ctx.fillStyle='#f7fdff'
+    let opacity=-1
+    for(const drop of drops){
+     if(drop.alpha!==opacity){
+      opacity=drop.alpha
+      ctx.globalAlpha=(near ? .68:.34)+.0725*opacity
      }
-    }else{
-     const length=speed*.018
-     ctx.moveTo(x,y);ctx.lineTo(x-wind*length,y+length)
+     const x=Math.round((drop.x+Math.sin(drop.d+time*.95)*16-time*10)%(w+24))
+     const y=Math.round((drop.y+time*drop.speed)%(h+38))-18
+     const px=(x<0?x+w+24:x)-12
+     ctx.fillRect(px,y,drop.size,drop.size)
+     if(drop.cross){
+      ctx.fillRect(px-2,y+1,drop.size+4,2)
+      ctx.fillRect(px+1,y-2,2,drop.size+4)
+     }
     }
+   }else{
+    ctx.strokeStyle=night?'#a3cdff':'#d8efff'
+    ctx.lineWidth=near?1.55:1
+    ctx.globalAlpha=near ? .56:.32
+    ctx.beginPath()
+    for(const drop of drops){
+     const offset=time*drop.speed
+     const tx=(drop.x-offset*wind-gust)%(w+24)
+     const x=(tx<0?tx+w+24:tx)-12,y=(drop.y+offset)%(h+38)-18
+     ctx.moveTo(x,y);ctx.lineTo(x-wind*drop.length,y+drop.length)
+    }
+    ctx.stroke()
    }
-   if(!snow)ctx.stroke()
    ctx.globalAlpha=1
   }
  }
  // Thunder uses the existing opt-in sound switch.
- let rumble
+ let rumble,noise
  function thunder(){
   if(!audio||ac?.state!=='running')return
-  const noise=ac.createBuffer(1,Math.round(ac.sampleRate*2.7),ac.sampleRate)
-  const data=noise.getChannelData(0)
-  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+  if(!noise){
+   noise=ac.createBuffer(1,Math.round(ac.sampleRate*2.7),ac.sampleRate)
+   const data=noise.getChannelData(0)
+   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+  }
   const source=ac.createBufferSource(),low=ac.createBiquadFilter(),level=ac.createGain()
   const start=ac.currentTime+.55
   source.buffer=noise
@@ -212,39 +246,47 @@
   sky.stroke();sky.globalAlpha=1
  }
  function draw(){
-  sky.clearRect(0,0,w,h);fore.clearRect(0,0,w,h)
+  if(distantPatch)sky.clearRect(...distantPatch)
+  if(nearPatch)fore.clearRect(...nearPatch)
+  distantPatch=nearPatch=null
   if(weather==='off')return
   if(weather==='clear'){
-   if(!motion.matches)return
+   if(!animate)return
    if(night)meteor();else birds()
    meadow()
   }else{
+   sky.clearRect(0,0,w,h);fore.clearRect(0,0,w,h)
    precipitation()
-   if(weather==='storm'&&motion.matches)lightning()
+   if(weather==='storm'&&animate)lightning()
   }
  }
  function tick(now){
   frame=requestAnimationFrame(tick)
-  if(last&&now-last<(weather==='clear'?47:31))return
   const dt=last?Math.min(.15,(now-last)/1000):0
   if(weather==='storm'&&elapsed%10<3&&elapsed%10+dt>=3)thunder()
   last=now;time+=dt;elapsed+=dt
   if(mode==='auto'&&elapsed>=cycle[step][1]){
    step=(step+1)%cycle.length
    change()
-  }else draw()
+  }else if(!movingCamera||now-lastDraw>=30){
+   // Keep the simulation clock running while giving camera input priority.
+   draw()
+   lastDraw=now
+  }
  }
  function playback(){
   cancelAnimationFrame(frame)
   last=0
   if(paused()){rumble?.stop();return}
   draw()
-  if(weather!=='off'&&motion.matches)frame=requestAnimationFrame(tick)
+  if(weather!=='off'&&animate)frame=requestAnimationFrame(tick)
  }
  function change(){
   rumble?.stop()
   elapsed=0
   weather=mode==='auto'?cycle[step][0]:mode
+  sky.clearRect(0,0,w,h);fore.clearRect(0,0,w,h)
+  if(weather!=='clear'&&weather!=='off')seedPrecipitation()
   root.dataset.weather=weather
   label()
   window.dispatchEvent(new Event('weatherchange'))
@@ -252,7 +294,7 @@
  }
  window.addEventListener('resize',()=>{resize();playback()})
  document.addEventListener('visibilitychange',playback)
- motion.addEventListener('change',playback)
+ motion.addEventListener('change',event=>{animate=event.matches;playback()})
  new MutationObserver(playback).observe(panel,{attributeFilter:['open']})
  new MutationObserver(playback).observe(document.body,{attributeFilter:['class']})
  resize()
