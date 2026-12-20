@@ -496,8 +496,63 @@ function scatter(color){
 // Limit fill work during a gesture on large or high-DPI canvases. Keep
 // the zoom and hit map in the same coordinates, then restore full detail.
 let lastWidth,lastHeight,interacting=false,settleTimer,reducedSize=false
-// Step down only during sustained slow gestures. A short hitch (loading
-// a texture, for example) must not cause a canvas resize every few frames.
+// Learn the display cadence from repeated frame intervals. Count misses
+// in short windows, so one delayed frame does not change the quality.
+let pace=0,prevTick=0,samples=0,misses=0,period=1000/60,fast=0
+let stableSince=0,retryDelay=6000
+// Preserve the cloud position when suspending or resuming its animation.
+const clouds=document.querySelector('#vista')
+let windTime=0
+function setPace(level){
+ if(!pace&&level&&clouds){
+  windTime=clouds.getAnimations()[0]?.currentTime||0
+  clouds.style.transform=getComputedStyle(clouds).transform
+ }
+ pace=level
+ if(pace)document.documentElement.dataset.pace=pace
+ else{
+  delete document.documentElement.dataset.pace
+  if(clouds){
+   clouds.style.transform=''
+   const animation=clouds.getAnimations()[0]
+   if(animation)animation.currentTime=windTime
+  }
+ }
+ stableSince=0
+ update()
+}
+function resetPace(){
+ prevTick=samples=misses=fast=0
+ period=1000/60
+ retryDelay=6000
+ if(pace)setPace(0)
+}
+function trackFrames(now){
+ const delta=now-prevTick
+ prevTick=now
+ if(inside||delta<=3||delta>120)return
+ if(delta<period*.85&&++fast>=6){
+  period=delta
+  fast=0
+ }
+ if(delta>period*1.45)misses++
+ if(++samples<32)return
+ // First keep the clouds still. If that isn't enough, lower the island
+ // resolution. Retry full detail after a quiet stretch, with backoff.
+ if(misses>=(pace?5:3)&&pace<2){
+  setPace(pace+1)
+ }else if(misses||interacting){
+  stableSince=0
+ }else if(pace){
+  if(!stableSince)stableSince=now
+  if(now-stableSince>=retryDelay){
+   setPace(pace-1)
+   retryDelay=Math.min(60000,retryDelay*2)
+  }
+ }
+ samples=misses=fast=0
+}
+window.addEventListener('resize',resetPace)
 let lastGesture=0,slowFrames=0,lightGesture=false
 function measureGesture(now){
  if(!interacting)return
@@ -575,9 +630,11 @@ function render(){
  advanceZoom()
  advanceTurn()
  lastWidth=canvas.clientWidth;lastHeight=canvas.clientHeight
- const nativeRatio=Math.min(2,devicePixelRatio,1280/Math.max(lastWidth,lastHeight))
  accelerated=!!gpu&&!inside&&shaded
- const budget=accelerated?(lightGesture?440000:800000):(lightGesture?200000:340000)
+ const maxSide=accelerated&&pace===2?1024:1280
+ const nativeRatio=Math.min(2,devicePixelRatio,maxSide/Math.max(lastWidth,lastHeight))
+ const gpuBudget=lightGesture?360000:pace?500000:800000
+ const budget=accelerated?gpuBudget:(lightGesture?200000:340000)
  const ratio=interacting?Math.min(nativeRatio,Math.sqrt(budget/(lastWidth*lastHeight))):nativeRatio
  reducedSize=ratio<nativeRatio
  const w=Math.round(lastWidth*ratio),h=Math.round(lastHeight*ratio)
@@ -809,6 +866,7 @@ window.addEventListener('weatherchange',refreshLighting)
 const content=document.querySelector('#panel')
 function tick(time){
  animationId=null
+ trackFrames(time)
  if(scheduled){
   measureGesture(time)
   render()
@@ -821,6 +879,7 @@ function tick(time){
   animationId=requestAnimationFrame(tick)
 }
 function playback(){
+ prevTick=samples=misses=fast=stableSince=0
  if(animationId!==null)cancelAnimationFrame(animationId)
  animationId=null
  if(!document.hidden&&(scheduled||moving&&!content?.open))animationId=requestAnimationFrame(tick)

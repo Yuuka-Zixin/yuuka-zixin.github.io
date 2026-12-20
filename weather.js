@@ -65,9 +65,30 @@
  },true)
  new MutationObserver(label).observe(root,{attributeFilter:['lang']})
 
- // Only small patches change under a clear sky. Remember their bounds
- // so the compositor can reuse the rest of each transparent layer.
- let distantPatch,nearPatch
+ // A transparent full-screen canvas still has to be blended at display
+ // resolution. Fit each clear-weather canvas to the animated group instead.
+ // Round up in tiles so a zoom doesn't reallocate storage on every frame.
+ function patch(ctx,x,y,width,height){
+  const el=ctx.canvas
+  const cw=Math.ceil(width/64)*64,ch=Math.ceil(height/64)*64
+  if(el.width!==cw||el.height!==ch){
+   el.width=cw;el.height=ch
+   el.style.width=100*cw/w+'%'
+   el.style.height=100*ch/h+'%'
+  }
+  if(el.hidden)el.hidden=false
+  el.style.transform='translate3d('+100*x/cw+'%,'+100*y/ch+'%,0)'
+  ctx.setTransform(1,0,0,1,-x,-y)
+ }
+ function resetLayers(){
+  for(const {ctx} of layers){
+   const el=ctx.canvas
+   el.removeAttribute('style')
+   el.hidden=weather==='off'||weather==='clear'
+   el.width=el.hidden?1:w
+   el.height=el.hidden?1:h
+  }
+ }
  let w,h,n
  const particles=Array.from({length:920},()=>[Math.random(),Math.random(),Math.random(),Math.random()*6.28])
  const fract=x=>x-Math.floor(x)
@@ -75,23 +96,28 @@
  function resize(){
   const ratio=Math.min(1,Math.sqrt(840000/(innerWidth*innerHeight)))
   w=Math.round(innerWidth*ratio);h=Math.round(innerHeight*ratio)
-  for(const ctx of [sky,fore]){ctx.canvas.width=w;ctx.canvas.height=h}
   n=Math.max(90,Math.round(w*h/2100))
-  if(weather)seedPrecipitation()
+  if(weather){
+   resetLayers()
+   if(weather!=='off'&&weather!=='clear')seedPrecipitation()
+  }
   position()
  }
  // The island publishes its projected trunk and pool when the camera changes.
  // No DOM measurements or hit testing are needed in the particle loop.
- let movingCamera=false,lastDraw=0
+ let movingCamera=false,skipDrops=false
  window.islandWeather={
   camera(tree,pool,unit){view={tree,pool,unit}},
   moving(active){movingCamera=active}
  }
+ function hideSky(){
+  if(!sky.canvas.hidden)sky.canvas.hidden=true
+ }
  function birds(){
   const t=time%24
-  if(t>16)return
+  if(t>16){hideSky();return}
   const scale=Math.max(1,Math.round(Math.min(w,h)/470))
-  distantPatch=[Math.floor(w*(1.08-.076*t))-8*scale,Math.floor(.1*h)-22*scale,50*scale,Math.ceil(.11*h)+44*scale]
+  patch(sky,Math.floor(w*(1.08-.076*t))-8*scale,Math.floor(.1*h)-22*scale,50*scale,Math.ceil(.11*h)+44*scale)
   sky.fillStyle='#343143'
   for(let i=0;i<5;i++){
    const x=Math.round(w*(1.08-.076*t)+[0,19,34,13,27][i]*scale)
@@ -106,9 +132,9 @@
  }
  function meteor(){
   const a=(time+13)%17
-  if(a>1.45)return
+  if(a>1.45){hideSky();return}
   const x=w*(.74-.24*a),y=h*(.035+.19*a)
-  distantPatch=[Math.floor(x)-3,Math.floor(y-63*h/w)-3,86,Math.ceil(63*h/w)+9]
+  patch(sky,Math.floor(x)-3,Math.floor(y-63*h/w)-3,86,Math.ceil(63*h/w)+9)
   for(let i=0;i<26;i++){
    sky.fillStyle=i?'#aadffe':'white'
    sky.globalAlpha=(1-i/26)*Math.sin(Math.PI*a/1.45)
@@ -121,7 +147,7 @@
   const unit=view.unit*w
   if(night){
    const [u,v]=view.pool
-   nearPatch=[Math.floor(u*w-5.1*unit)-10,Math.floor(v*h-3.1*unit)-10,Math.ceil(10.2*unit)+20,Math.ceil(4.2*unit)+20]
+   patch(fore,Math.floor(u*w-5.1*unit)-10,Math.floor(v*h-3.1*unit)-10,Math.ceil(10.2*unit)+20,Math.ceil(4.2*unit)+20)
    for(let i=0;i<19;i++){
     const [a,b,c,d]=particles[i],t=time*(.5+c*.56)+d
     const x=u*w+((a-.5)*9+Math.sin(t)*.54)*unit
@@ -136,7 +162,7 @@
    }
   }else{
    const [u,v]=view.tree
-   nearPatch=[Math.floor(u*w-2.5*unit)-6,Math.floor(v*h-.2*unit)-8,Math.ceil(7.7*unit)+22,Math.ceil(5.9*unit)+18]
+   patch(fore,Math.floor(u*w-2.5*unit)-6,Math.floor(v*h-.2*unit)-8,Math.ceil(7.7*unit)+22,Math.ceil(5.9*unit)+18)
    for(let i=0;i<8;i++){
     const [a,b,c,d]=particles[i],t=fract(time*(.105+.06*c)+a)
     const x=u*w+((b-.5)*3.5+t*2.6+Math.sin(d+t*11)*.7)*unit
@@ -246,11 +272,13 @@
   sky.stroke();sky.globalAlpha=1
  }
  function draw(){
-  if(distantPatch)sky.clearRect(...distantPatch)
-  if(nearPatch)fore.clearRect(...nearPatch)
-  distantPatch=nearPatch=null
   if(weather==='off')return
   if(weather==='clear'){
+   for(const {ctx} of layers){
+    if(ctx.canvas.hidden)continue
+    ctx.resetTransform()
+    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)
+   }
    if(!animate)return
    if(night)meteor();else birds()
    meadow()
@@ -268,10 +296,12 @@
   if(mode==='auto'&&elapsed>=cycle[step][1]){
    step=(step+1)%cycle.length
    change()
-  }else if(!movingCamera||now-lastDraw>=30){
-   // Keep the simulation clock running while giving camera input priority.
-   draw()
-   lastDraw=now
+  }else{
+   // Keep the simulation clock running. Under load draw rain/snow on
+   // alternating refreshes, including on displays faster than 60 Hz.
+   const heavy=weather!=='clear'&&(movingCamera||!!root.dataset.pace)
+   skipDrops=heavy&&!skipDrops&&dt<.029
+   if(!skipDrops)draw()
   }
  }
  function playback(){
@@ -285,7 +315,7 @@
   rumble?.stop()
   elapsed=0
   weather=mode==='auto'?cycle[step][0]:mode
-  sky.clearRect(0,0,w,h);fore.clearRect(0,0,w,h)
+  resetLayers()
   if(weather!=='clear'&&weather!=='off')seedPrecipitation()
   root.dataset.weather=weather
   label()

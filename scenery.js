@@ -1,5 +1,7 @@
 (()=>{
-const title=document.querySelector('#wordmark'),ink=title.getContext('2d')
+// Rasterize these infrequently updated canvases into the page's static
+// backing store. Keeping them GPU-backed adds viewport-sized layers.
+const title=document.querySelector('#wordmark'),ink=title.getContext('2d',{willReadFrequently:true})
 const glyphs={
  Z:['1111111','1111111','0000111','0001110','0011100','0111000','1110000','1111111','1111111'],
  I:['1111','1111','0110','0110','0110','0110','0110','1111','1111'],
@@ -29,7 +31,7 @@ for(const [x,y] of tiles){
  if(rand()<.45)rect('rgba(65,68,77,.17)',x+Math.floor(rand()*3)*3,y+3+Math.floor(rand()*2)*4,3+Math.round(rand())*3,3)
  if(rand()<.28)rect('rgba(255,255,255,.5)',x,y+4,4,3)
 }
-const bg=document.querySelector('#vista'),g=bg.getContext('2d')
+const bg=document.querySelector('#vista'),g=bg.getContext('2d',{willReadFrequently:true})
 
 function atmosphere(w,h){
  const night=document.body.classList.contains('night')
@@ -118,7 +120,7 @@ async function backdrop(night){
  try{await img.decode()}catch{return}
  if(lastSky!==key)return
  landscape.width=1440;landscape.height=810
- landscape.getContext('2d').drawImage(img,0,0,1440,810)
+ landscape.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,1440,810)
  soften(landscape,night?2.4:2.8,.33,.5)
  valley.classList.add('ready')
 }

@@ -96,3 +96,10 @@ body.scenic:not(.inside) footer{display:flex}
  .scenic .instructions{font-size:13px;gap:4px}
  .scenic .instructions #reset{width:24px}
 }
+
+/* Group the stationary sky with the page background. On busy displays
+   let the island and weather move without scrolling the entire sky. */
+.sky,#vista{position:absolute}
+.sky{z-index:0}
+[data-pace] #vista{animation:none}
+[data-pace="2"] .splash{animation:none}
