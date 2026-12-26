@@ -59,7 +59,7 @@
 :lang(en) .entry .name{font-size:1.02em}
 .show-all{margin:18px 0 0;border:2px solid #262831;height:42px;padding-inline:18px;font-size:18px}
 .awards li.focused{background:#fff1c9;outline:3px solid #ddaa3d;outline-offset:5px}
-.papers.only article{margin:0;border:none;padding:0}
+.papers.only article{margin:0;border:none;padding:0;scroll-margin-top:32px}
 @media(min-aspect-ratio:1/1){
  html:not(.classic) .menu{width:min(40vw,72dvh,720px);left:26%;top:47.2%}
  html:not(.classic) .menu h1{width:89%;margin-inline:auto}
@@ -122,4 +122,23 @@
  .papers #review .art{max-width:226px}
  #figure-view .cap{gap:6px;font-size:16px;padding-left:5px}
  .papers .meta b{font-size:17px}
+}
+
+/* Keep supervision distinct from authorship and publication status. */
+.papers .supervision{display:flex;gap:7px;align-items:flex-start;margin-top:7px;color:#445948;font-size:15px;line-height:1.55}
+.supervision svg{flex:none;margin-top:.14em}
+.supervision strong,.intro strong{color:#215e38;white-space:nowrap}
+.papers .venue{font-size:15px;color:#525447;font-style:italic}
+.papers .links{flex-wrap:wrap;gap:4px 20px}
+.papers .links>*{min-height:36px}
+.papers .links>*:hover,.papers .links>*:focus-visible{color:#163c25;text-decoration-thickness:2px}
+.papers .expand:after{content:"";width:.43em;height:.43em;transform:translateY(-.13em) rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+.papers .expand[aria-expanded=true]:after{transform:translateY(.13em) rotate(225deg)}
+.papers .more{border-left:3px solid #83a677;padding:8px 12px;background:#edf2e8;margin:.45em 0 0}
+.papers h3{overflow-wrap:anywhere;text-wrap:pretty}
+@media(max-width:620px){
+ .papers .supervision,.papers .authors,.papers .venue{font-size:14px}
+ .papers .links>*{min-height:42px}
+ .papers .links{gap:0 14px;font-size:15px}
+ .submissions .entry{min-width:0}
 }

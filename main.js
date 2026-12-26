@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const apps=all('.win'),panel=$('#panel'),dock=$('#dock')
 const cn=new Map(all('[data-en]').map(e=>[e,e.textContent]))
+const figureAlts=new Map(all('.art img[data-alt]').map(img=>[img,img.alt]))
 const labels=new Map(all('[data-label]').map(e=>[e,e.ariaLabel]))
 const tr=(zh,en)=>english?en:zh, titleCN=document.title
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),pad=n=>String(n).padStart(2,'0')
@@ -114,6 +115,7 @@ function translate(){
  document.title=tr(titleCN,'Zixin Zhu · Robotics · Harbin Institute of Technology')
  cn.forEach((v,e)=>e.textContent=tr(v,e.dataset.en))
  labels.forEach((v,e)=>e.ariaLabel=tr(v,e.dataset.label))
+ figureAlts.forEach((v,img)=>img.alt=tr(v,img.dataset.alt))
  $('#lang').textContent=tr('EN','中文')
  $('#lang').title=$('#lang').ariaLabel=tr('English','中文')
  dock.ariaLabel=tr('快捷栏','Hotbar')
@@ -185,27 +187,40 @@ document.addEventListener('keydown',e=>{
  }
 
  const papers=$('.papers'), more=$('.show-all'), award=$('#challenge-cup')
+ const articles=all('.papers article')
  function resetSelection(){
    papers.classList.remove('only')
-   all('.papers article').forEach(e=>e.hidden=false)
+   articles.forEach(e=>e.hidden=false)
    more.hidden=true
    award.classList.remove('focused')
  }
- all('[data-feature]').forEach(button=>button.onclick=()=>{
-   resetSelection()
-   const id=button.dataset.feature
-   if(id==='cup'){
-     award.classList.add('focused')
-     show('honors')
-     award.scrollIntoView({block:'nearest'})
-     return
-   }
-   papers.classList.add('only')
-   all('.papers article').forEach(e=>e.hidden=e.id!==id)
-   more.hidden=false
+ // Each paper can be shared directly, including the current language.
+ function openPaper(id){
+   papers.classList.toggle('only',!!id)
+   articles.forEach(article=>article.hidden=!!id&&article.id!==id)
+   more.hidden=!id
+   history.replaceState(null,'',location.pathname+location.search+'#'+(id||'research'))
    show('research')
+ }
+ all('[data-feature]').forEach(button=>button.onclick=()=>{
+   const id=button.dataset.feature
+   if(id!=='cup')return openPaper(id)
+   award.classList.add('focused')
+   show('honors')
+   award.scrollIntoView({block:'nearest'})
  })
- more.onclick=()=>{resetSelection();show('research')}
+ more.onclick=()=>openPaper()
+ function byHash(){
+   const id=location.hash.slice(1)
+   if(!id)return
+   if(articles.some(article=>article.id===id))return openPaper(id)
+   resetSelection()
+   show(id==='home'?'about':id)
+ }
+ window.addEventListener('hashchange',byHash)
+ slots[0].classList.add('selected')
+ translate()
+ byHash()
  panel.addEventListener('close',resetSelection)
 })()
 
@@ -222,7 +237,7 @@ document.addEventListener('keydown',e=>{
    if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
    e.preventDefault()
    const figure=link.querySelector('img')
-   const name=tr(figure.alt,figure.dataset.alt)
+   const name=figure.alt
    $('#figure-name').textContent=name
    img.alt=name
    img.src=link.href
@@ -238,7 +253,3 @@ document.addEventListener('keydown',e=>{
    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close()
  }
 })()
-
-function byHash(){const id=location.hash.slice(1);if(id)show(({home:'about',carve:'research'})[id]||id)}
-slots[0].classList.add('selected');translate();byHash()
-window.addEventListener('hashchange',byHash)
