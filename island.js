@@ -142,8 +142,8 @@ document.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()!=='d'||e.altKey||e.ctrlKey||e.metaKey||e.repeat||inside||document.querySelector('#panel[open]'))return
  doorButton.click()
 })
-function swingDoor(){
- const now=performance.now(),step=moving?(now-lastSwing)/230:1
+function swingDoor(now){
+ const step=moving?Math.max(0,now-lastSwing)/230:1
  lastSwing=now
  swing=doorOpen?Math.min(1,swing+step):Math.max(0,swing-step)
  const eased=swing*swing*(3-2*swing)
@@ -182,7 +182,7 @@ function reflectPool(project,scale){
 
 // The opaque pass owns the bed and banks. Rasterize the sloping surface
 // separately, retaining just the nearest water layer at each visible pixel.
-function drawWater(project,scale){
+function drawWater(project,scale,time){
  waterMap.fill(0)
  waterPixels.length=backdrop.length=0
  bounds={left:W,right:0,top:H,bottom:0}
@@ -224,7 +224,7 @@ function drawWater(project,scale){
   }
  }
  if(shaded&&waterPixels.length)reflectPool(project,scale)
- paintWater(moving?performance.now():0)
+ paintWater(time)
 }
 // Preserve the water sprite's 180/255 alpha against the sky. Over a
 // submerged block, attenuate its warm tones before blending the surface.
@@ -281,9 +281,9 @@ function paintWater(now){
   color[i]=((dst?255:180*coverage)<<24)|(blue<<16)|(green<<8)|red
  }
 }
-function waterFrame(){
+function waterFrame(time){
  if(!moving||document.hidden||!waterPixels.length||content?.open)return
- paintWater(performance.now())
+ paintWater(time)
  const {left,right,top,bottom}=bounds
  ctx.putImageData(frame,0,0,left,top,right-left+1,bottom-top+1)
 }
@@ -369,20 +369,20 @@ function firelight(time){
  ctx.restore()
 }
 // Restore the opaque pass below each glow before compositing the next frame.
-function animate(){
+function animate(time){
  if(scheduled)return
  if(!moving||document.hidden||content?.open)return
  if(accelerated){
-  try{gpu.paint(performance.now())}catch(error){useSoftware(error)}
+  try{gpu.paint(time)}catch(error){useSoftware(error)}
   return
  }
- waterFrame()
+ waterFrame(time)
  if(!glows.length)return
  for(const {x,y,r} of glows){
   const d=Math.ceil(1.1*r)+2
   ctx.putImageData(frame,0,0,Math.floor(x)-d,Math.floor(y)-d,2*d+2,2*d+2)
  }
- firelight(performance.now())
+ firelight(time)
 }
 
 function raster(project,center,color,depth,W,H,mirror,list,ids=hit){
@@ -493,9 +493,10 @@ function scatter(color){
  air.filter='none'
 }
 
-// Limit fill work during a gesture on large or high-DPI canvases. Keep
-// the zoom and hit map in the same coordinates, then restore full detail.
-let lastWidth,lastHeight,interacting=false,settleTimer,reducedSize=false
+// Keep the WebGL viewport stable across individual gestures. Only the
+// software renderer needs a separate pixel budget while the camera moves.
+const maxSides=[1280,1024,832]
+let lastWidth,lastHeight,interacting=false,settleTimer
 // Learn the display cadence from repeated frame intervals. Count misses
 // in short windows, so one delayed frame does not change the quality.
 let pace=0,prevTick=0,samples=0,misses=0,period=1000/60,fast=0
@@ -555,7 +556,7 @@ function trackFrames(now){
 window.addEventListener('resize',resetPace)
 let lastGesture=0,slowFrames=0,lightGesture=false
 function measureGesture(now){
- if(!interacting)return
+ if(!interacting||accelerated)return
  const dt=now-lastGesture
  lastGesture=now
  if(dt>24&&dt<150)slowFrames++
@@ -574,7 +575,7 @@ function adjustView(){
  clearTimeout(settleTimer)
  settleTimer=setTimeout(()=>{
   endGesture()
-  if(!accelerated||reducedSize)update()
+  if(!accelerated)update()
  },160)
  update()
 }
@@ -587,13 +588,12 @@ function stopEasing(){
  turnX=turnY=0
 }
 function turnBy(x,y){
- if(!turnX&&!turnY)turnTime=performance.now()-8
+ if(!turnX&&!turnY)turnTime=(document.timeline?.currentTime??performance.now())-8
  turnX+=x;turnY+=y
  adjustView()
 }
-function advanceTurn(){
+function advanceTurn(now){
  if(!turnX&&!turnY)return
- const now=performance.now()
  const done=!moving||Math.abs(turnX)+Math.abs(turnY)<.0008
  const fraction=done?1:1-Math.exp(-Math.max(1,now-turnTime)/28)
  turnTime=now
@@ -604,16 +604,15 @@ function advanceTurn(){
  else update()
 }
 function zoomBy(amount){
- const now=performance.now()
- if(zoomGoal===null)zoomTime=now-8
+ if(zoomGoal===null)zoomTime=(document.timeline?.currentTime??performance.now())-8
  zoomEase=Math.abs(amount)<.035?13:30
  zoomGoal=Math.max(.52,Math.min(2.1,(zoomGoal??zoom)*Math.exp(amount)))
  if(!moving){zoom=zoomGoal;zoomGoal=null}
  adjustView()
 }
-function advanceZoom(){
+function advanceZoom(now){
  if(zoomGoal===null)return
- const now=performance.now(),dt=Math.max(1,now-zoomTime)
+ const dt=Math.max(1,now-zoomTime)
  zoomTime=now
  const distance=Math.log(zoomGoal/zoom)
  if(!moving||Math.abs(distance)<.001){
@@ -625,18 +624,18 @@ function advanceZoom(){
   scheduleFrame()
  }
 }
-function render(){
+function render(time){
  scheduled=false
- advanceZoom()
- advanceTurn()
+ advanceZoom(time)
+ advanceTurn(time)
  lastWidth=canvas.clientWidth;lastHeight=canvas.clientHeight
  accelerated=!!gpu&&!inside&&shaded
- const maxSide=accelerated&&pace===2?1024:1280
+ // A burst of wheel events must not resize WebGL storage twice per
+ // notch. Keep one resolution until sustained frame pressure changes it.
+ const maxSide=accelerated?maxSides[pace]:maxSides[0]
  const nativeRatio=Math.min(2,devicePixelRatio,maxSide/Math.max(lastWidth,lastHeight))
- const gpuBudget=lightGesture?360000:pace?500000:800000
- const budget=accelerated?gpuBudget:(lightGesture?200000:340000)
- const ratio=interacting?Math.min(nativeRatio,Math.sqrt(budget/(lastWidth*lastHeight))):nativeRatio
- reducedSize=ratio<nativeRatio
+ const budget=lightGesture?200000:340000
+ const ratio=interacting&&!accelerated?Math.min(nativeRatio,Math.sqrt(budget/(lastWidth*lastHeight))):nativeRatio
  const w=Math.round(lastWidth*ratio),h=Math.round(lastHeight*ratio)
  if(!w||!h)return
  if(w!==W||h!==H){
@@ -663,9 +662,9 @@ function render(){
   }
   window.islandWeather.camera(screen([-3.5,4.6,-.5]),screen([-.5,0,3.5]),scale/ratio/innerWidth)
  }
- if(swing!==Number(doorOpen))swingDoor()
+ if(swing!==Number(doorOpen))swingDoor(time)
  if(accelerated){
-  aura.hidden=true
+  if(!aura.hidden)aura.hidden=true
   if(gpu.surface.hidden){
    canvas.style.opacity='0'
    gpu.surface.hidden=false
@@ -676,7 +675,7 @@ function render(){
   const sun=sunElement.getBoundingClientRect(),rect=gpu.surface.getBoundingClientRect()
   try{
    gpu.prepare(W,H,scale,yaw,pitch,night,(sun.x+sun.width*.5-rect.left)/rect.width,(sun.y+sun.height*.5-rect.top)/rect.height)
-   gpu.paint(moving?performance.now():0)
+   gpu.paint(time)
    pickView={project,center}
   }catch(error){useSoftware(error)}
   return
@@ -691,13 +690,13 @@ function render(){
   color.set(doorBackdrop.color)
   depth.set(doorBackdrop.depth)
   hit.set(doorBackdrop.hit)
-  paintWater(performance.now())
+  paintWater(time)
  }else{
   hit.fill(0)
   depth.fill(-Infinity)
   color.fill(0)
   raster(project,center,color,depth,W,H,false,inside?interior:swinging?opaque:exterior)
-  if(!inside)drawWater(project,scale)
+  if(!inside)drawWater(project,scale,time)
   else waterPixels.length=0
   doorBackdrop=swinging?{color:color.slice(),depth:depth.slice(),hit:hit.slice()}:null
  }
@@ -705,7 +704,7 @@ function render(){
  lightInterior(project,scale,center)
  if(!swinging)scatter(color)
  ctx.putImageData(frame,0,0)
- firelight(moving?performance.now():0)
+ firelight(time)
 }
 function clampView(){
  doorBackdrop=null
@@ -858,22 +857,23 @@ document.querySelector('[data-action="home"]').onclick=reset
 new ResizeObserver(()=>{
  if(canvas.clientWidth!==lastWidth||canvas.clientHeight!==lastHeight)update()
 }).observe(canvas)
-render()
+render(moving?performance.now():0)
 function refreshLighting(){applyLighting();update()}
 window.addEventListener('weatherchange',refreshLighting)
 // A camera update replaces the idle draw for the same refresh. In particular
 // the last frame of a wheel/door animation is never composited twice.
 const content=document.querySelector('#panel')
+// Use the same display timestamp for animation, camera easing and lighting.
 function tick(time){
  animationId=null
  trackFrames(time)
  if(scheduled){
   measureGesture(time)
-  render()
+  render(moving?time:0)
   lastPaint=time
  }else if(accelerated||time-lastPaint>=32){
   lastPaint=time
-  animate()
+  animate(time)
  }
  if(animationId===null&&moving&&!document.hidden&&!content?.open)
   animationId=requestAnimationFrame(tick)

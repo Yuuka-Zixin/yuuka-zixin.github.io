@@ -2,7 +2,10 @@
 // renderer. All targets stay on the GPU, including the pool reflection.
 function createIslandGPU(opaque,doors,water,frames){
  const surface=document.createElement('canvas')
- const gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,failIfMajorPerformanceCaveat:true})
+ const gl=surface.getContext('webgl2',{
+  alpha:true,antialias:false,depth:false,failIfMajorPerformanceCaveat:true,
+  desynchronized:true,powerPreference:'high-performance'
+ })
  if(!gl)return null
  const header=`#version 300 es
  precision highp float;
@@ -288,17 +291,31 @@ function createIslandGPU(opaque,doors,water,frames){
  }
  const mirror=target(256,256,true)
  let scene,wet,halo,softHalo
+ // Resize storage in place on layout/quality changes. The attachment
+ // graph and formats stay fixed, so validate them only at creation.
+ function resizeTarget(dest,w,h){
+  dest.w=w;dest.h=h
+  gl.bindTexture(gl.TEXTURE_2D,dest.tex)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ }
  function resize(w,h){
   if(scene&&w===scene.w&&h===scene.h)return
-  if(scene){
-   gl.deleteRenderbuffer(scene.depth)
-   for(const t of [scene,wet,halo,softHalo]){gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb)}
+  if(surface.width!==w)surface.width=w
+  if(surface.height!==h)surface.height=h
+  const sw=Math.ceil(w/8),sh=Math.ceil(h/8)
+  if(!scene){
+   scene=target(w,h,true)
+   wet=target(w,h,scene.depth)
+   halo=target(sw,sh,null,true)
+   softHalo=target(sw,sh,null,true)
+   return
   }
-  surface.width=w;surface.height=h
-  scene=target(w,h,true)
-  wet=target(w,h,scene.depth)
-  halo=target(Math.ceil(w/8),Math.ceil(h/8),null,true)
-  softHalo=target(halo.w,halo.h,null,true)
+  gl.bindRenderbuffer(gl.RENDERBUFFER,scene.depth)
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h)
+  resizeTarget(scene,w,h)
+  resizeTarget(wet,w,h)
+  resizeTarget(halo,sw,sh)
+  resizeTarget(softHalo,sw,sh)
  }
  function begin(shader,dest,geometry,clearDepth){
   gl.useProgram(shader.p)

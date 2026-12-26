@@ -85,8 +85,10 @@
    const el=ctx.canvas
    el.removeAttribute('style')
    el.hidden=weather==='off'||weather==='clear'
-   el.width=el.hidden?1:w
-   el.height=el.hidden?1:h
+   const width=el.hidden?1:w,height=el.hidden?1:h
+   if(el.width!==width)el.width=width
+   if(el.height!==height)el.height=height
+   ctx.resetTransform()
   }
  }
  let w,h,n
@@ -105,7 +107,7 @@
  }
  // The island publishes its projected trunk and pool when the camera changes.
  // No DOM measurements or hit testing are needed in the particle loop.
- let movingCamera=false,skipDrops=false
+ let movingCamera=false,nextLayer=0
  window.islandWeather={
   camera(tree,pool,unit){view={tree,pool,unit}},
   moving(active){movingCamera=active}
@@ -192,11 +194,14 @@
   }
   if(snow)for(const layer of layers)layer.drops.sort((a,b)=>a.alpha-b.alpha)
  }
- function precipitation(){
+ function precipitation(layer){
   const snow=weather==='snow',storm=weather==='storm'
   const gust=Math.sin(time*.7)*16
   const wind=storm ? .32 : .14
-  for(const {ctx,near,drops} of layers){
+  for(let i=0;i<layers.length;i++){
+   if(layer!==-1&&layer!==i)continue
+   const {ctx,near,drops}=layers[i]
+   ctx.clearRect(0,0,w,h)
    if(snow){
     ctx.fillStyle='#f7fdff'
     let opacity=-1
@@ -271,7 +276,7 @@
   }
   sky.stroke();sky.globalAlpha=1
  }
- function draw(){
+ function draw(layer=-1){
   if(weather==='off')return
   if(weather==='clear'){
    for(const {ctx} of layers){
@@ -283,9 +288,8 @@
    if(night)meteor();else birds()
    meadow()
   }else{
-   sky.clearRect(0,0,w,h);fore.clearRect(0,0,w,h)
-   precipitation()
-   if(weather==='storm'&&animate)lightning()
+   precipitation(layer)
+   if(layer!==1&&weather==='storm'&&animate)lightning()
   }
  }
  function tick(now){
@@ -297,11 +301,12 @@
    step=(step+1)%cycle.length
    change()
   }else{
-   // Keep the simulation clock running. Under load draw rain/snow on
-   // alternating refreshes, including on displays faster than 60 Hz.
-   const heavy=weather!=='clear'&&(movingCamera||!!root.dataset.pace)
-   skipDrops=heavy&&!skipDrops&&dt<.029
-   if(!skipDrops)draw()
+   // Spread the two full-screen uploads over adjacent refreshes rather
+   // than submitting both on one frame. Each uses the current simulation time.
+   if(weather!=='clear'&&(movingCamera||root.dataset.pace)){
+    draw(nextLayer)
+    nextLayer=1-nextLayer
+   }else draw()
   }
  }
  function playback(){
